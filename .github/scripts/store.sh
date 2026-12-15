@@ -32,8 +32,14 @@ opt-level = "z"
 opt-level = "z"
 TOML
 
+# Match the native path rustc embeds in panic messages, including under Git Bash.
+reader_path=$(cd "$stage/.sdk/fmc-reader" && pwd -P)
+if command -v cygpath >/dev/null; then
+    reader_path=$(cygpath -w "$reader_path")
+fi
+
 # Cargo inherits the watch target and linker flags from the current checkout.
 build=(cargo build --manifest-path "$stage/apps/Cargo.toml" --release -p reader
-       --config "target.thumbv7em-none-eabi.rustflags=[\"--remap-path-prefix=$stage/.sdk/fmc-reader=reader\"]")
+       --config "target.thumbv7em-none-eabi.rustflags=['--remap-path-prefix=$reader_path=reader']")
 "${build[@]}"
 "${build[@]}" --features locale-ru
