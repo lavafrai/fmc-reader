@@ -555,7 +555,8 @@ impl<'a> Reader<'a> {
                 self.invalidate();
                 return Ok(false);
             }
-            _ if self.paused => return Ok(false),
+            // A queued BUTTON during PAUSE exits without navigating the hidden screen.
+            _ if self.paused => return Ok(matches!(event, Input::Back)),
             Input::Tap(x, y) if !self.accepts_touch(x, y, now) => return Ok(false),
             _ => {}
         }

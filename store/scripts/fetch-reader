@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
 # Run from the store root before Cargo resolves the apps workspace.
 set -euo pipefail
 rev=$(cat apps/reader/reader.rev)

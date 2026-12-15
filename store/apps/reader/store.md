@@ -12,4 +12,25 @@ or reader-cli to transfer documents over Bluetooth. Reading works offline.
 CMF Watch Pro 2 JX402 with firmware 1.0.0.73, the original sans32.font and a
 loader with Direct Display, Memory, FILE and SDK 1.4 channel K support.
 Reader uses firmware-specific calls for file access and CPU frequency control.
-This store package has its own slot. Export existing documents before changing slots.
+
+## Switching from GitHub Releases
+
+The store package (`reader`) and the GitHub package (`Reader`) use separate slots.
+Export your documents before removing the old app, then import them into the new
+library. Bookmarks and reading positions stay in the old slot. Forcing installation
+into that slot will erase its data.
+
+## Privacy
+
+Compare the code on both devices before allowing a connection. Approval grants the
+client access to the entire library. The Bluetooth channel does not guarantee
+confidentiality, and Reader stores documents on the watch without additional
+encryption. Do not sync sensitive documents.
+
+## License and source
+
+FMC Reader and its store adapter are distributed under
+[GNU GPL version 3](https://github.com/lavafrai/fmc-reader/blob/main/LICENSE).
+The [source and build instructions](https://github.com/lavafrai/fmc-reader/tree/main)
+include the [copyright notice](https://github.com/lavafrai/fmc-reader/blob/main/NOTICE.txt)
+and [third-party notices](https://github.com/lavafrai/fmc-reader/blob/main/THIRD-PARTY-NOTICES.txt).

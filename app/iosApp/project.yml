@@ -7,7 +7,14 @@ targets:
   Reader:
     type: application
     platform: iOS
-    sources: [Reader]
+    sources:
+      - Reader
+      - path: ../../LICENSE
+        buildPhase: resources
+      - path: ../../NOTICE.txt
+        buildPhase: resources
+      - path: ../../THIRD-PARTY-NOTICES.txt
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ru.lavafrai.reader

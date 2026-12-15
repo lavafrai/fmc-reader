@@ -19,6 +19,7 @@ android {
         ndk { abiFilters += targets.keys }
     }
     buildFeatures.compose = true
+    sourceSets["main"].assets.srcDir(rootProject.layout.buildDirectory.dir("notices").get().asFile)
     sourceSets["main"].jniLibs.directories.add("build/generated/readerJni")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -55,7 +56,9 @@ val libraries = targets.map { (abi, triple) ->
         into(layout.buildDirectory.dir("generated/readerJni/$abi"))
     }
 }
-tasks.named("preBuild") { dependsOn(libraries) }
+tasks.named("preBuild") {
+    dependsOn(libraries, rootProject.tasks.named("prepareNotices"))
+}
 
 dependencies {
     implementation(project(":mobile"))

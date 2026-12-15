@@ -26,5 +26,6 @@ val buildWasm = tasks.register<Exec>("buildWasm") {
 
 tasks.named<Copy>("jsProcessResources") {
     dependsOn(buildWasm)
+    from(rootProject.tasks.named("prepareNotices"))
     from(rootProject.file("rust/target/wasm32-unknown-unknown/release/fmc_reader_bridge.wasm"))
 }

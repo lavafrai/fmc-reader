@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
 # Package the adapter only. Test it against the exact upstream checkout a store build will use.
 set -euo pipefail
 stage=$(mktemp -d)
 cp -R store/apps store/scripts "$stage/"
-git rev-parse HEAD > "$stage/apps/reader/reader.rev"
+rev=$(git rev-parse HEAD)
+echo "$rev" > "$stage/apps/reader/reader.rev"
+cp LICENSE "$stage/apps/reader/LICENSE.txt"
+cp NOTICE.txt THIRD-PARTY-NOTICES.txt "$stage/apps/reader/"
+sed -i -e "s|/tree/main|/tree/$rev|g" -e "s|/blob/main/|/blob/$rev/|g" "$stage/apps/reader/store.md"
 sed -i "s/^version = .*/version = \"$READER_BUILD_VERSION\"/" "$stage/apps/reader/store.toml"
 tar -czf "out/fmc-reader-$READER_BUILD_VERSION-store.tar.gz" -C "$stage" apps scripts
 

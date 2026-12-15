@@ -549,6 +549,45 @@ fn crown_inertia_stops_at_document_edges_and_ignores_outward_turns() {
 }
 
 #[test]
+fn back_exits_while_paused_and_navigates_after_resume() {
+    let mut data = [0; 10240];
+    let mut store = Store::open(Ram::default(), &mut data).unwrap();
+    put(&mut store, "Note", "Test");
+    let mut sync = [0; document_sync::WORK_BYTES];
+    let mut server = Server::new(&mut sync).unwrap();
+    let mut memory = vec![0; WORK_BYTES];
+    let mut index = [0; 1024];
+    let mut slots = std::array::from_fn::<_, LINE_SLOTS, _>(|_| Slot::default());
+    let mut reader = Reader::new(&mut slots, &mut index, &mut memory).unwrap();
+    reader.open(&store, 0).unwrap();
+
+    let mut now = 0;
+    for (event, screen, paused) in [
+        (Input::Tap(27, 233), Screen::Menu, false),
+        (Input::Pause, Screen::Menu, true),
+        (Input::Tap(193, 249), Screen::Menu, true), // Add bookmark
+        (Input::Turn(1), Screen::Menu, true),
+        (Input::Resume, Screen::Menu, false),
+        (Input::Back, Screen::Reading, false),
+        (Input::Pause, Screen::Reading, true),
+    ] {
+        now += 400;
+        assert!(!reader.input(event, now, &mut store, &mut server).unwrap());
+        assert_eq!(reader.screen(), screen);
+        assert_eq!(reader.paused(), paused);
+        assert!(!reader.moving());
+        assert_eq!(reader.progress().count, 0);
+    }
+
+    assert!(
+        reader
+            .input(Input::Back, now + 1, &mut store, &mut server)
+            .unwrap()
+    );
+    assert_eq!(reader.screen(), Screen::Reading);
+}
+
+#[test]
 fn repeated_taps_cannot_remove_a_bookmark_and_back_keeps_the_scrolled_selection() {
     let mut data = [0; 10240];
     let mut store = Store::open(Ram::default(), &mut data).unwrap();
