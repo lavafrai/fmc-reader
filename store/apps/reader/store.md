@@ -4,8 +4,9 @@ Read UTF-8 text and Markdown on your watch. Use the crown or swipe to scroll.
 Reader remembers your position and bookmarks for each document. Search with the
 on-screen keyboard, follow local links and check off Markdown tasks.
 
-Open Reader on the watch and connect with the [Android or web client](https://github.com/lavafrai/fmc-reader/tree/main/app)
-or reader-cli to transfer documents over Bluetooth. Reading works offline.
+Open Reader on the watch and transfer documents over Bluetooth from the
+[Android app](https://github.com/lavafrai/fmc-reader/tree/main/app),
+[reader.fmc.lavafrai.id](https://reader.fmc.lavafrai.id) or reader-cli. Reading works offline.
 
 ## Requirements
 

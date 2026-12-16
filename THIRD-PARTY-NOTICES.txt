@@ -1,72 +1,30 @@
 Third-party software in FMC Reader
 ==================================
 
-These notices cover the watch, Android and web release builds. Each build
-uses a subset of the components below. The terms in this file apply to
-the respective third-party components. See NOTICE.txt for Reader itself.
-
-MIT license
------------
+Watch and shared components (MIT)
+--------------------------------
 
 cmf-wp2-app (CMF Watch SDK)
   Copyright (c) 2026 Egor Kolesnikov
   https://github.com/fmctools/cmf-watch-sdk/tree/4452f41902dcd4a39e8cd918e5d1d190f6e9ff2b
-
-Rust standard library and libc
+Rust core library
   Copyright (c) The Rust Project Developers
-
-aes
-  Copyright (c) 2018 Artyom Pavlov
 block-buffer
   Copyright (c) 2018-2025 The RustCrypto Project Developers
-block-padding
-  Copyright (c) 2018-2019 The RustCrypto Project Developers
-bytes
-  Copyright (c) 2018 Carl Lerche
-cbc
-  Copyright (c) 2018-2022 RustCrypto Developers
-  Copyright (c) 2018 Artyom Pavlov
-cesu8
-  Copyright 2012-2014 The Rust Project Developers and Eric Kidd.
 cfg-if
   Copyright (c) 2014 Alex Crichton
-cipher
-  Copyright (c) 2016-2020 RustCrypto Developers
-combine
-  Copyright (c) 2015 Markus Westerlind
-cpufeatures
-  Copyright (c) 2020-2025 The RustCrypto Project Developers
-  Copyright (c) 2020-2026 The RustCrypto Project Developers
-crc32fast
-  Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors
-crypto-common
-  Copyright (c) 2021 RustCrypto Developers
+crypto-common 0.2
   Copyright (c) 2021-2026 RustCrypto Developers
 digest
   Copyright (c) 2017-2025 RustCrypto Developers
   Copyright (c) 2017 Artyom Pavlov
-generic-array
-  Copyright (c) 2015 Bartłomiej Kamiński
 hybrid-array
   Copyright (c) 2022-2026 The RustCrypto Project Developers
-inout
-  Copyright (c) 2022 The RustCrypto Project Developers
-  Copyright (c) 2022 Artyom Pavlov
-jni
-  Copyright (c) 2016 Prevoty, Inc. and jni-rs contributors
-jni-sys
-  Copyright (c) 2015 The rust-jni-sys Developers
-log
-  Copyright (c) 2014 The Rust Project Developers
-memchr
-  Copyright (c) 2015 Andrew Gallant
 sha2
   Copyright (c) 2016-2026 The RustCrypto Project Developers
   Copyright (c) 2006-2009 Graydon Hoare
   Copyright (c) 2009-2013 Mozilla Foundation
   Copyright (c) 2016 Artyom Pavlov
-thiserror
-  https://github.com/dtolnay/thiserror
 typenum
   Copyright (c) 2014 Paho Lurie-Gregg
 
@@ -87,6 +45,94 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Unicode data
+------------
+
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2024 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
+
+Additional components for Android and web
+-----------------------------------------
+
+The MIT license above also applies to the following components.
+
+Rust standard library and libc
+  Copyright (c) The Rust Project Developers
+aes
+  Copyright (c) 2018 Artyom Pavlov
+block-padding
+  Copyright (c) 2018-2019 The RustCrypto Project Developers
+bytes
+  Copyright (c) 2018 Carl Lerche
+cbc
+  Copyright (c) 2018-2022 RustCrypto Developers
+  Copyright (c) 2018 Artyom Pavlov
+cesu8
+  Copyright 2012-2014 The Rust Project Developers and Eric Kidd.
+cipher
+  Copyright (c) 2016-2020 RustCrypto Developers
+combine
+  Copyright (c) 2015 Markus Westerlind
+cpufeatures
+  Copyright (c) 2020-2025 The RustCrypto Project Developers
+  Copyright (c) 2020-2026 The RustCrypto Project Developers
+crc32fast
+  Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors
+crypto-common 0.1
+  Copyright (c) 2021 RustCrypto Developers
+generic-array
+  Copyright (c) 2015 Bartłomiej Kamiński
+inout
+  Copyright (c) 2022 The RustCrypto Project Developers
+  Copyright (c) 2022 Artyom Pavlov
+jni
+  Copyright (c) 2016 Prevoty, Inc. and jni-rs contributors
+jni-sys
+  Copyright (c) 2015 The rust-jni-sys Developers
+log
+  Copyright (c) 2014 The Rust Project Developers
+memchr
+  Copyright (c) 2015 Andrew Gallant
+thiserror
+  https://github.com/dtolnay/thiserror
 
 webpack runtime (MIT)
 ---------------------
@@ -329,46 +375,3 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
-
-Unicode data
-------------
-
-UNICODE LICENSE V3
-
-COPYRIGHT AND PERMISSION NOTICE
-
-Copyright © 1991-2024 Unicode, Inc.
-
-NOTICE TO USER: Carefully read the following legal agreement. BY
-DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
-SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
-TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
-DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
-
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of data files and any associated documentation (the "Data Files") or
-software and any associated documentation (the "Software") to deal in the
-Data Files or Software without restriction, including without limitation
-the rights to use, copy, modify, merge, publish, distribute, and/or sell
-copies of the Data Files or Software, and to permit persons to whom the
-Data Files or Software are furnished to do so, provided that either (a)
-this copyright and permission notice appear with all copies of the Data
-Files or Software, or (b) this copyright and permission notice appear in
-associated Documentation.
-
-THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
-KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
-THIRD PARTY RIGHTS.
-
-IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
-BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
-OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
-WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
-ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
-FILES OR SOFTWARE.
-
-Except as contained in this notice, the name of a copyright holder shall
-not be used in advertising or otherwise to promote the sale, use or other
-dealings in these Data Files or Software without prior written
-authorization of the copyright holder.

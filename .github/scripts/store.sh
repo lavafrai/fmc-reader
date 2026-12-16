@@ -9,7 +9,14 @@ rev=$(git rev-parse HEAD)
 sed -i "s/branch = \"main\"/rev = \"$rev\"/" "$stage/apps/reader/Cargo.toml"
 grep -Fq "rev = \"$rev\"" "$stage/apps/reader/Cargo.toml"
 cp LICENSE "$stage/apps/reader/LICENSE.txt"
-cp NOTICE.txt THIRD-PARTY-NOTICES.txt "$stage/apps/reader/"
+cp NOTICE.txt "$stage/apps/reader/"
+# The store distributes only the watch app. Keep the shared MIT and Unicode terms.
+notices=THIRD-PARTY-NOTICES.txt
+awk -v RS='' '/^Additional components for Android and web\n/ { found = 1; exit }
+              NR > 1 { print "" }
+              { print }
+              END { exit !found }' "$notices" > "$stage/apps/reader/$notices"
+grep -Fxq 'UNICODE LICENSE V3' "$stage/apps/reader/$notices"
 sed -i -e "s|/tree/main|/tree/$rev|g" -e "s|/blob/main/|/blob/$rev/|g" "$stage/apps/reader/store.md"
 sed -i "s/^version = .*/version = \"$READER_BUILD_VERSION\"/" "$stage/apps/reader/store.toml"
 tar -czf "out/fmc-reader-$READER_BUILD_VERSION-store.tar.gz" -C "$stage" apps
