@@ -1,103 +1,54 @@
-# Reader для телефона и браузера
+# FMC Reader for Android and the web
 
-Клиент библиотеки FMC Reader на CMF Watch Pro 2. Проект открывается в Android Studio из каталога `app`. Для сборки нужен весь репозиторий, поскольку клиент и часы используют общий код Rust.
+## Features
 
-## Запуск
+- Create documents or import UTF-8 text and Markdown files up to 16 MiB.
+- Edit text and preview Markdown before saving it to your watch.
+- Rename, delete, or export documents from your library. Exported files include your checkmarks.
 
-Нужны JDK 21, Rust stable с Cargo и rustup. Все команды ниже выполняются из `app`. На Windows вместо `sh gradlew` используйте `.\gradlew.bat`. Версии плагинов закреплены в каталоге Gradle, Gradle Wrapper входит в репозиторий.
+Your library lives on the watch. Drafts stay in memory, so **save or export your work before closing the app or browser tab**.
 
-### Веб
+## Installation
 
-```sh
-rustup target add wasm32-unknown-unknown
-sh gradlew :web:jsBrowserDistribution
-python -m http.server 8173 --bind 127.0.0.1 --directory web/build/dist/js/productionExecutable
-```
+- **Android 12 or later** — Install the `.apk` from [GitHub Releases][release-url].
+- **Web** — Open [reader.fmc.lavafrai.id](https://reader.fmc.lavafrai.id). You need Web Bluetooth to sync.
 
-Откройте [локальную страницу](http://127.0.0.1:8173/). Для разработки также доступна задача `:web:jsBrowserDevelopmentRun`. При публикации нужен HTTPS. Прямое открытие HTML с диска не загружает Wasm. В браузере без Web Bluetooth доступны создание, импорт, редактирование и скачивание.
+Reader follows your device or browser language. It supports English and Russian and defaults to English for other languages. On Android 13 and later, you can choose a language for Reader in system settings.
+
+## Connect your watch
+
+1. Open **reader** on your watch and keep the library on screen.
+2. Select **Connect** in the app. Allow Bluetooth access and select your watch if prompted.
+3. Check that the six-digit codes match, then approve the connection on your watch.
+4. Create or import a document and save it to the watch. Once the transfer finishes, you can disconnect and read offline.
+
+## Build
+
+Install JDK 21 and [Rust with rustup](https://rustup.rs/). Run the commands for your platform from the `app` directory. On Windows, use `.\gradlew.bat` instead of `./gradlew`.
 
 ### Android
 
-Android 12+ (API 31), SDK 37, NDK r30 (30.0.16248370). Укажите SDK через `ANDROID_HOME` или `sdk.dir` в локальном `local.properties`. Для нестандартного пути NDK используйте `ANDROID_NDK_HOME`.
+Install Android SDK 37 and NDK `30.0.16248370`. Set `ANDROID_HOME` or specify `sdk.dir` in `local.properties`.
 
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android
-sh gradlew :androidApp:assembleDebug :androidApp:lintDebug
+./gradlew :androidApp:assembleDebug
 ```
 
-В `androidApp/build/outputs/apk/debug/androidApp-debug.apk` входят arm64-v8a и x86_64. Разрешение на подключение запрашивается при нажатии «Подключить». Сканирование запрашивается только если подходящих соединений нет. Импорт и экспорт используют системный выбор файла.
+The APK is saved to `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
+
+### Web
+
+```sh
+rustup target add wasm32-unknown-unknown
+./gradlew :web:jsBrowserDistribution
+python -m http.server 8173 --bind 127.0.0.1 --directory web/build/dist/js/productionExecutable
+```
+
+The last command serves your local build. The public version is at [reader.fmc.lavafrai.id](https://reader.fmc.lavafrai.id).
 
 ### iOS
 
-Нужны Mac с Apple Silicon, Xcode и XcodeGen. Проект рассчитан на iOS 16+, arm64 для устройства и симулятора. Сборка и запуск на Apple SDK пока требуют проверки.
+The [iOS project](iosApp) is experimental. It requires an Apple Silicon Mac, Xcode, and XcodeGen. The build is unverified.
 
-```sh
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim
-cd iosApp
-xcodegen generate
-open Reader.xcodeproj
-```
-
-Для физического устройства задайте команду подписи в Xcode. Перед сборкой хост вызывает Gradle, который собирает Rust для выбранной цели и подключает его к статическому фреймворку ReaderMobile. Приложению нужен доступ к Bluetooth.
-
-## Как устроен клиент
-
-| Каталог | Ответственность |
-| --- | --- |
-| `shared` | Kotlin Multiplatform. Состояние редактора, сессия, проверка конфликтов, протокол Reader v4 и транспорт SDK |
-| `rust` | Мост JNI, C и Wasm. Хеши, разбиение документа на блоки, LZ4, кодирование пакетов и применение отметок |
-| `mobile` | Общий интерфейс Compose Material 3, просмотр Markdown, редактор и адаптер CoreBluetooth в iosMain |
-| `androidApp` | Android Activity, ViewModel, Bluetooth GATT и системные файлы |
-| `iosApp` | SwiftUI, жизненный цикл, системный импорт и экспорт |
-| `web` | Kotlin/JS, Web Bluetooth, DOM, стили и локальный предпросмотр |
-
-Библиотека живёт на часах. Текущий каталог, открытый текст и его исходное состояние хранятся в оперативной памяти. **При закрытии вкладки или завершении процесса черновик исчезает.** Чтобы оставить локальную копию, экспортируйте файл.
-
-Для каждой незавершённой записи клиент сохраняет 44 байта служебных данных в виде 88 шестнадцатеричных символов. В запись входят идентификатор транзакции, SHA-256 запроса и идентификатор документа на стадии подтверждения. Текст и название документа на диск не записываются. Android использует SharedPreferences, iOS — UserDefaults, веб — localStorage. Если браузер запретил запись или место закончилось, журнал остаётся в памяти до перезагрузки или закрытия страницы. При перезагрузке вкладки веб-клиент передаёт через sessionStorage идентификатор своего сеанса и закрывает его при следующем подключении к тем же часам.
-
-Откройте библиотеку Reader на часах, выберите «Подключить» и сверьте код. Протокол v4 не уведомляет клиента о завершении сеанса с часов. На переднем плане клиент проверяет сеанс через INFO каждые две секунды простоя и сразу после возврата в приложение. Во время передачи проверка не прерывает обмен. В фоне сеанс может истечь. При разрыве связи черновик остаётся в памяти, повторное подключение выполняется явно. Клиент не переключает соединение с другого телефона и не передаёт документы через телефон-посредник.
-
-При отмене клиент даёт текущей команде до двух секунд на получение ответа и прекращает повторы. Если запись уже началась, отдельно проверяет транзакцию и отменяет только свою незавершённую запись. При штатном ответе сеанс остаётся открытым. Если состояние обмена неизвестно, нужно переподключиться. После начала COMMIT отмена недоступна. Для отмены во время сверки кода требуется обновить приложение Reader на часах. В старой сборке запрос может остаться на экране до истечения минуты.
-
-Пока Reader проверяет документ или освобождает место на часах, операцию можно отменить. После отправки команды переименования, удаления или смены формата клиент ждёт подтверждения до 15 секунд. Если результат неизвестен, подключитесь заново и проверьте библиотеку.
-
-При переподключении и обновлении каталога Reader сверяет хеши текста и отметок. Документ без правок обновляется автоматически. Если в редакторе есть правки, можно сохранить копию либо подтвердить замену версией с часов. Правки, внесённые после подтверждения, останутся в редакторе. Смена формата при неизменном тексте сохраняет отметки, закладки и позицию в байтах. При замене самого текста могут сброситься закладки и позиция в изменённых блоках.
-
-Если отметки временно недоступны, обновите библиотеку. При повреждении отметок выберите документ и сохраните исходник. Reader проверит SHA-256 и выгрузит копию без отметок, сделанных на часах. Файлы часов останутся без изменений. После проверки копии можно [восстановить доступ через reader-cli](../README.md).
-
-Возобновить прерванную передачу можно с теми же текстом, форматом и названием. Если содержимое изменилось, Reader предложит отменить прежнюю передачу. Успешный COMMIT проверяется до повторной записи, даже если занят последний слот. После удаления служебных данных подтвердить принадлежность старой передачи нельзя. Запросы к SDK последовательны. Параллельная работа с Nothing X и фактическая пропускная способность требуют проверки на устройстве.
-
-Импорт можно отменить. Он открывает отдельный сеанс редактирования и не смешивает текст двух документов. Предупреждение при выходе учитывает изменения с момента импорта или успешного экспорта. Браузер сообщает только о начале скачивания, поэтому после скачивания изменённого текста веб-клиент сохраняет предупреждение. При редактировании больших документов в браузере чтение всего поля откладывается до паузы во вводе. Перед отправкой и экспортом клиент принудительно применяет последние правки.
-
-Входной формат — TXT или Markdown в UTF-8. Лимит клиента составляет 16 МиБ на документ. Он не гарантирует наличия свободного места на часах. Веб-предпросмотр ограничен 262 144 единицами UTF-16. В нём HTML выводится текстом, ссылки показывают адрес, внешние ресурсы не загружаются. Предпросмотр передаёт основные элементы Markdown без точного воспроизведения вёрстки часов.
-
-## Проверки без часов
-
-```sh
-sh gradlew :shared:jvmTest :mobile:jvmTest :web:jsBrowserDistribution
-```
-
-Задача `:shared:jvmTest` собирает JNI и запускает локальный экземпляр `document_sync::Server` с хранилищем в RAM. Тестовый сервер автоматически подтверждает запрос на открытие. Он не попадает в приложение.
-
-Для прямого вызова Cargo указывайте целевую платформу. Родительская конфигурация Cargo по умолчанию собирает код для микроконтроллера часов.
-
-```sh
-cd rust
-host=$(rustc -vV | sed -n 's/^host: //p')
-cargo fmt --check
-cargo test --locked --target "$host"
-cargo clippy --locked --target "$host" --all-targets -- -D warnings
-```
-
-В PowerShell имя хоста можно получить командой `$hostTriple = (rustc -vV | Select-String '^host: ').Line.Substring(6)`.
-
-Браузерные тесты используют Node.js 22.15+ и Playwright. Сначала соберите веб и выполните `:shared:jvmTest`. Из каталога `app` выполните
-
-```sh
-cd web/e2e
-npm ci
-npx playwright install chromium
-npm test
-```
-
-Для установленного Chrome можно задать переменную `BROWSER_CHANNEL=chrome` и пропустить установку Chromium. Тесты подменяют Web Bluetooth, используют настоящий Wasm, протокол и сервер Reader. Снимки сохраняются в `app/build/screenshots`.
+[release-url]: https://github.com/lavafrai/fmc-reader/releases

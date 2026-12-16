@@ -60,7 +60,7 @@ jobs:
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   watch:
-    name: Watch EN + RU with haptics and store wrapper
+    name: Watch EN + RU with haptics
     needs: version
     runs-on: ubuntu-24.04
     env:
@@ -86,8 +86,6 @@ jobs:
           mkdir -p out
           cp target/fmc-reader-haptic.wp2app "out/fmc-reader-$READER_BUILD_VERSION-haptic.wp2app"
           cp target/fmc-reader-ru-haptic.wp2app "out/fmc-reader-$READER_BUILD_VERSION-ru-haptic.wp2app"
-      - name: Package and compile store wrapper
-        run: bash .github/scripts/store.sh
       - name: Include license notices and source for this commit
         run: |
           cp LICENSE out/LICENSE.txt
