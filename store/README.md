@@ -21,13 +21,23 @@ opt-level = "z"
 opt-level = "z"
 ```
 
-Для сборки Reader добавьте к флагам целевой платформы
-`--remap-path-prefix=<каталог Git-зависимости fmc-reader>=reader`.
-Используйте родительский каталог `manifest_path` из `cargo metadata`, как в
-[проверке релиза](../.github/scripts/store.sh). Длинные пути в сообщениях об
-ошибках могут вывести образ за предел 128 КиБ. Выполните `make check`,
-`make build APP=reader` и `make test APP=reader`. Проверьте изменения
-`apps/Cargo.lock`. CI Reader отдельно собирает обе локали в минимальном workspace.
+Магазин уже включает компактную реализацию SHA-256 для часов в
+`apps/.cargo/config.toml`. Дополнительные `RUSTFLAGS` для Reader не нужны.
+
+```sh
+make check
+make build APP=reader
+make test APP=reader
+(cd apps && cargo build --locked --release -p reader --features reader/locale-ru)
+```
+
+Английский пакет находится в `target/reader.wp2app`. Последняя команда проверяет
+русскую сборку без переупаковки. Проверьте изменения `apps/Cargo.lock`.
+[CI Reader](../.github/scripts/store.sh) собирает обе локали в минимальном workspace.
+
+Пути к исходникам в сообщениях об ошибках влияют на размер образа и могут
+содержать имя пользователя. Для публикации используйте чистое окружение сборки
+с коротким путём к кешу Cargo. Проверьте лимит образа 128 КиБ через `wp2apps info`.
 
 ## Перед публикацией
 

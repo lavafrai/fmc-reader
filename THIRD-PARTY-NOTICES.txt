@@ -17,7 +17,9 @@ Rust standard library and libc
 
 aes
   Copyright (c) 2018 Artyom Pavlov
-block-buffer, block-padding
+block-buffer
+  Copyright (c) 2018-2025 The RustCrypto Project Developers
+block-padding
   Copyright (c) 2018-2019 The RustCrypto Project Developers
 bytes
   Copyright (c) 2018 Carl Lerche
@@ -34,14 +36,19 @@ combine
   Copyright (c) 2015 Markus Westerlind
 cpufeatures
   Copyright (c) 2020-2025 The RustCrypto Project Developers
+  Copyright (c) 2020-2026 The RustCrypto Project Developers
 crc32fast
   Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors
 crypto-common
   Copyright (c) 2021 RustCrypto Developers
+  Copyright (c) 2021-2026 RustCrypto Developers
 digest
+  Copyright (c) 2017-2025 RustCrypto Developers
   Copyright (c) 2017 Artyom Pavlov
 generic-array
   Copyright (c) 2015 Bartłomiej Kamiński
+hybrid-array
+  Copyright (c) 2022-2026 The RustCrypto Project Developers
 inout
   Copyright (c) 2022 The RustCrypto Project Developers
   Copyright (c) 2022 Artyom Pavlov
@@ -54,6 +61,7 @@ log
 memchr
   Copyright (c) 2015 Andrew Gallant
 sha2
+  Copyright (c) 2016-2026 The RustCrypto Project Developers
   Copyright (c) 2006-2009 Graydon Hoare
   Copyright (c) 2009-2013 Mozilla Foundation
   Copyright (c) 2016 Artyom Pavlov

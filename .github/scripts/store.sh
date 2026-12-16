@@ -33,20 +33,16 @@ opt-level = "z"
 opt-level = "z"
 TOML
 
-# Resolve the same Git dependency as the store. Shorten paths in panic messages
-# using Cargo's actual checkout, including on Windows.
+# Check the pinned Git dependency and the image limit with the normal checkout paths.
 manifest="$stage/apps/Cargo.toml"
-flags=$(cargo metadata --manifest-path "$manifest" --format-version 1 | python -c '
+cargo metadata --manifest-path "$manifest" --format-version 1 | python -c '
 import json, sys
-from pathlib import Path
 
 reader = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == "fmc-reader")
 if not reader["source"].endswith("#" + sys.argv[1]):
     sys.exit("Unexpected Reader revision")
-root = Path(reader["manifest_path"]).parent
-print(json.dumps([f"--remap-path-prefix={root}=reader"]))
-' "$rev")
-build=(cargo build --manifest-path "$manifest" --locked --release -p reader
-       --config "target.thumbv7em-none-eabi.rustflags=$flags")
+' "$rev"
+
+build=(cargo build --manifest-path "$manifest" --locked --release -p reader)
 "${build[@]}"
 "${build[@]}" --features locale-ru

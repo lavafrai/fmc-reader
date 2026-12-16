@@ -217,9 +217,8 @@ impl Source {
                 // Approval can take a minute. Check the local file again
                 // even when we can skip the entire BLE transfer.
                 self.file.rewind()?;
-                let mut hash = Sha256::new();
-                io::copy(&mut self.file, &mut hash)?;
-                ensure!(hash.finalize()[..] == self.hash, "Document changed before upload");
+                let actual = copy_and_hash(&mut self.file, io::sink())?;
+                ensure!(actual == self.hash, "Document changed before upload");
                 ensure!(
                     client.meta(doc.id)?.snapshot() == doc.snapshot(),
                     "Content changed during upload"
@@ -523,18 +522,9 @@ fn download_file(
     let publish_verified = || -> Result<()> {
         // Another local writer can even mutate the same handle's contents
         // between the last block check and the final META response.
-        let mut hash = Sha256::new();
-        let mut buffer = vec![0; MAX_BLOCK];
-        loop {
-            let n = file.read(&mut buffer)?;
-            if n == 0 {
-                break;
-            }
-            output.write_all(&buffer[..n])?;
-            hash.update(&buffer[..n]);
-        }
+        let actual = copy_and_hash(&mut file, &mut output)?;
         ensure!(
-            hash.finalize()[..] == result.effective_hash,
+            actual == result.effective_hash,
             "Local copy failed SHA-256 verification"
         );
         output.sync_all()?;
@@ -548,6 +538,21 @@ fn download_file(
     drop(file);
     let _ = fs::remove_file(part);
     Ok(result)
+}
+
+fn copy_and_hash(mut source: impl Read, mut output: impl Write) -> io::Result<[u8; 32]> {
+    let mut hash = Sha256::new();
+    let mut buffer = vec![0; MAX_BLOCK];
+    loop {
+        let n = match source.read(&mut buffer) {
+            Ok(0) => break,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            result => result?,
+        };
+        output.write_all(&buffer[..n])?;
+        hash.update(&buffer[..n]);
+    }
+    Ok(hash.finalize().into())
 }
 
 fn publish(work: &Path, path: &Path, force: bool) -> Result<()> {
