@@ -13,12 +13,14 @@ CMF Watch Pro 2 JX402 with firmware 1.0.0.73, the original sans32.font and a
 loader with Direct Display, Memory, FILE and SDK 1.4 channel K support.
 Reader uses firmware-specific calls for file access and CPU frequency control.
 
-## Switching from GitHub Releases
+## Updates
 
-The store package (`reader`) and the GitHub package (`Reader`) use separate slots.
-Export your documents before removing the old app, then import them into the new
-library. Bookmarks and reading positions stay in the old slot. Forcing installation
-into that slot will erase its data.
+GitHub and store builds named `reader` share the same watch slot and library.
+
+If your old app is called `Reader` or `fmc-reader`, the installer uses a separate
+slot, even if Companion offers an update. Export your documents before removing
+the old app, then import them into `reader`. Bookmarks and reading positions stay
+in the old slot. Forcing installation into that slot will erase its data.
 
 ## Privacy
 

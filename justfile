@@ -111,7 +111,9 @@ _app $action $language $haptic:
     major, minor, patch = map(int, os.environ.get("READER_BUILD_VERSION", source_version).split("."))
     if not (0 <= major <= 999 and 0 <= minor <= 99 and 0 <= patch <= 99):
         sys.exit("Reader package versions must fit M[0..999].m[0..99].p[0..99]")
-    package_version = major * 10000 + minor * 100 + patch
+    # FMC Store and Companion use the exact slot name and 10 bits per version component.
+    package_name = "reader"
+    package_version = (major << 20) | (minor << 10) | patch
     elf = target / "thumbv7em-none-eabi" / "release" / app
     lib = Path(command("rustc", "--print", "target-libdir", capture=True).decode().strip())
     objcopy = lib.parent / "bin/llvm-objcopy"
@@ -150,9 +152,11 @@ _app $action $language $haptic:
         image.write_bytes(raw)
         command(
             *wp2, "pack", image,
-            "--elf", elf, "--name", "Reader", "--version", str(package_version), "--output", package,
+            "--elf", elf, "--name", package_name, "--version", str(package_version), "--output", package,
         )
         info = json.loads(command(*wp2, "info", package, capture=True))
+        if (info["name"], info["version"]) != (package_name, package_version):
+            sys.exit("Unexpected Reader package name or version")
         if info["image_size"] > 128 * 1024:
             sys.exit("Reader exceeds the 128 KiB app image limit")
         print(f"Image {info['image_size']} B, package {package.stat().st_size} B")
