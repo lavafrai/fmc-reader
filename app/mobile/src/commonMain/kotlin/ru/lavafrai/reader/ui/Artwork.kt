@@ -128,19 +128,29 @@ internal fun ReaderWatch(modifier: Modifier) {
                     shape("M-74 0A74 74 0 0 1 43-60M74 0A74 74 0 0 1 48 56", Color(0xffadafb6), 2.5f)
                     drawCircle(Color(0xff151619), 70f, Offset.Zero)
                     shape("M-65-5A65 65 0 0 1 21-62", Color(0xff424448), 1.5f)
-                    shape(
-                        "M-2-34Q-15-44-36-40Q-40-39-40-35V9Q-40 13-36 12Q-15 9-2 18Z" +
-                            "M2-34Q15-44 36-40Q40-39 40-35V9Q40 13 36 12Q15 9 2 18Z",
-                        lime,
-                    )
-                    shape("M20-41L20-19L26-24L32-20V-41Z", ink)
-                    shape("M-31-27Q-20-28-11-24M-31-18Q-20-19-11-15M-31-9Q-24-10-19-8", Color(0xff779040), 2.5f)
+                    translate(-56f, -67f) {
+                        scale(1.12f, pivot = Offset.Zero) { readerMark() }
+                    }
                     shape("M-28 31H28", Color.White, 5.5f)
                     shape("M-17 42H17", violet, 5.5f)
                 }
             }
         }
     }
+}
+
+private fun DrawScope.readerMark() {
+    shape(
+        "M16 28.7C16 26.8 17.4 25.5 19.4 25.6C32.5 26.4 41.2 31 48 38" +
+            "V77.5C39.7 70.7 30.7 67.7 18.9 67A3.1 3.1 0 0 1 16 64Z" +
+            "M84 33.2V64.2A3.1 3.1 0 0 1 81 67.2C69.6 67.9 59.3 71.4 52 77.5" +
+            "V71.3C57.6 65.2 65 61.6 74 59V32.2L80.5 30.4C82.6 29.8 84 30.9 84 33.2Z",
+        Color.White,
+    )
+    shape(
+        "M52 37C55.3 29.1 61.1 22.7 67.7 19C69.1 18.2 70.3 19.1 70.3 20.6V56.2C63.6 58 57 61.8 52 66.6Z",
+        Color(0xffd4fb63),
+    )
 }
 
 @Composable

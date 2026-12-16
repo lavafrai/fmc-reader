@@ -39,10 +39,7 @@ function icon(name, size = 22) {
     return `<svg width="${size}" height="${size}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`
 }
 function brand() {
-    return `<span class="brand"><svg aria-hidden="true" viewBox="0 0 44 44" width="40" height="40">
-    <rect width="44" height="44" rx="14" fill="#222424"/>
-    <path d="M8 12q8-1 13 3v19q-5-4-13-3zM36 12q-8-1-13 3v19q5-4 13-3z" fill="#d8fb76"/>
-    <path d="M25 14Q28 9 33 8v17q-5 1-8 5Z" fill="#bcb0ff"/></svg>Reader</span>`
+    return `<span class="brand"><img src="reader.svg" alt="" width="40" height="40">Reader</span>`
 }
 function fileIcon(md) {
     return `<span class="type-icon ${md?'md':'txt'}"><svg aria-hidden="true" viewBox="0 0 26 30" width="24" height="28">

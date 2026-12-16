@@ -116,7 +116,7 @@ mark { background:var(--active); color:var(--activeInk) }
 @media(max-width:770px) {
   header { padding:8px 16px; min-height:64px }
   .brand { font-size:20px; gap:6px }
-  .brand svg { width:32px }
+  .brand img { width:32px; height:32px }
   .device span { display:none }
   .device { margin:0 }
   main { padding:0 }

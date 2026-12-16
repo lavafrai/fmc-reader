@@ -9,7 +9,10 @@ const watch = require("./watch.cjs");
 
 const dist = resolve(__dirname, "../build/dist/js/productionExecutable");
 const shots = resolve(__dirname, "../../build/screenshots");
-const types = {".html":"text/html; charset=utf-8", ".css":"text/css", ".js":"text/javascript", ".wasm":"application/wasm"};
+const types = {
+  ".html":"text/html; charset=utf-8", ".css":"text/css", ".js":"text/javascript",
+  ".svg":"image/svg+xml", ".wasm":"application/wasm",
+};
 
 async function launch(t, online, locale = "ru-RU") {
   const server = createServer((req, res) => {
@@ -67,6 +70,10 @@ test("English covers the watch connection, library, editor and session errors", 
   await p.getByRole("heading", {name:"Documents on your watch"}).waitFor();
   assert.equal(await p.getAttribute("html", "lang"), "en");
   await p.getByRole("img", {name:/open book/}).waitFor();
+  const logo = p.locator(".brand img");
+  assert.equal(await logo.getAttribute("src"), await p.getAttribute('link[rel="icon"]', "href"));
+  await logo.evaluate(img => img.decode());
+  await p.waitForFunction(() => document.querySelector("main svg use")?.getBBox().width > 0);
   await click("help");
   await p.getByText(/Open Reader on your watch/).last().waitFor();
   assert.doesNotMatch(await p.innerText("#dialog"), /[а-яё]/i);

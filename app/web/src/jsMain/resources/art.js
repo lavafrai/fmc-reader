@@ -38,14 +38,7 @@
     <circle r="70" fill="#151619" stroke="#303237" stroke-width="3"/>
     <path fill="none" stroke="#424448" stroke-width="1.5" d="M-65-5A65 65 0 0 1 21-62"/>`;
 
-  const reader = `
-    <path fill="${lime}" d="M-2-34Q-15-44-36-40Q-40-39-40-35V9Q-40 13-36 12Q-15 9-2 18Z
-      M2-34Q15-44 36-40Q40-39 40-35V9Q40 13 36 12Q15 9 2 18Z"/>
-    <path fill="${ink}" d="M20-41L20-19L26-24L32-20V-41Z"/>
-    <path stroke="#779040" fill="none" stroke-width="2.5"
-      d="M-31-27Q-20-28-11-24M-31-18Q-20-19-11-15M-31-9Q-24-10-19-8"/>
-    <path stroke="${paper}" stroke-width="5.5" d="M-28 31H28"/>
-    <path stroke="${violet}" stroke-width="5.5" d="M-17 42H17"/>`;
+  const reader = `<use href="reader.svg#pages" transform="translate(-56 -54) scale(1.12)"/>`;
 
   const offline = `
     <g transform="rotate(16)" stroke-width="7" fill="none">

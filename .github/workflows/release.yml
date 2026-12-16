@@ -147,7 +147,7 @@ jobs:
             unzip -tq out/unsigned.apk "lib/$abi/libfmc_reader_bridge.so"
           done
           cp web/{Dockerfile,nginx.conf} out/web/
-          cp web/build/dist/js/productionExecutable/*.{html,css,js,wasm} out/web/site/
+          cp web/build/dist/js/productionExecutable/*.{html,css,js,svg,wasm} out/web/site/
           for notice in LICENSE.txt NOTICE.txt THIRD-PARTY-NOTICES.txt; do
             cp "web/build/dist/js/productionExecutable/$notice" out/web/site/
             unzip -p out/unsigned.apk "assets/$notice" | cmp - "out/web/site/$notice"
@@ -186,6 +186,7 @@ jobs:
           trap 'docker stop reader' EXIT
           curl -fsS --retry 5 --retry-all-errors http://127.0.0.1:8080/ -o index.html
           cmp index.html web/site/index.html
+          curl -fsS http://127.0.0.1:8080/reader.svg | cmp - web/site/reader.svg
           for notice in LICENSE.txt NOTICE.txt THIRD-PARTY-NOTICES.txt; do
             curl -fsS "http://127.0.0.1:8080/$notice" | cmp - "release/$notice"
           done

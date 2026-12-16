@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="reader_icon_background">#191A1D</color>
+
     <style name="ReaderTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F1F2ED</item>
         <item name="android:windowSplashScreenBackground">#F1F2ED</item>
