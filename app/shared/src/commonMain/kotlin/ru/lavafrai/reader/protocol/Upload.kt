@@ -5,8 +5,12 @@ import ru.lavafrai.reader.Codec
 import ru.lavafrai.reader.Conflict
 import ru.lavafrai.reader.Document
 import ru.lavafrai.reader.Draft
+import ru.lavafrai.reader.InvalidInput
 import ru.lavafrai.reader.LinkLost
+import ru.lavafrai.reader.LocalizedText
+import ru.lavafrai.reader.Messages
 import ru.lavafrai.reader.ReaderController
+import ru.lavafrai.reader.ReaderFailure
 import ru.lavafrai.reader.WritePhase
 import ru.lavafrai.reader.WritePhaseListener
 import kotlin.random.Random
@@ -19,8 +23,8 @@ private const val COMMITTED = 2
 private const val CONFLICT = 3
 
 class PendingUpload(
-    message: String = "Повторите сохранение с тем же названием, форматом и текстом или отмените передачу.",
-) : IllegalStateException(message)
+    reason: LocalizedText = Messages.pendingUpload,
+) : ReaderFailure(reason)
 
 /** Per-watch recovery record. Document text, names and read permissions stay in memory. */
 class UploadJournal(initial: String? = null, private val persist: (String?) -> Unit = {}) {
@@ -69,7 +73,7 @@ private suspend fun Wire.status(tx: Pending): Int {
 
 private fun checkResumable(state: Int) {
     if (state == CONFLICT) {
-        throw PendingUpload("Документ изменился на часах. Отмените передачу и откройте актуальную версию.")
+        throw PendingUpload(Messages.changedDuringUpload)
     }
 }
 
@@ -90,7 +94,7 @@ internal suspend fun WatchClient.abort(tx: Pending, phase: WritePhaseListener = 
             validate(wire.call(Op.ABORT).isEmpty())
         }
         transfers.pending = null
-    } ?: throw LinkLost("Не удалось подтвердить отмену записи. Подключитесь снова и проверьте результат.")
+    } ?: throw LinkLost(Messages.cancelWriteFailed)
 }
 
 // Fingerprint the entire write precondition as well as the desired result.
@@ -140,11 +144,11 @@ internal suspend fun WatchClient.upload(
     progress: (Int) -> Unit,
 ): Document {
     progress(0)
-    require(original == null || original.title == title) { "Переименуйте документ отдельно от сохранения текста." }
+    if (original != null && original.title != title) throw InvalidInput(Messages.renameSeparately)
     val name = title.titleBytes()
     val (content, hash) = withContext(Dispatchers.Default) {
         val bytes = text.encodeToByteArray(throwOnInvalidSequence = true)
-        require(bytes.size <= ReaderController.MAX_FILE_BYTES) { "Документ больше 16 МиБ." }
+        if (bytes.size > ReaderController.MAX_FILE_BYTES) throw InvalidInput(Messages.documentTooLarge)
         bytes to digest(bytes)
     }
     val target = Document(original?.id ?: 0, title, content.size, markdown, hash, null, digest(name))
@@ -160,7 +164,7 @@ internal suspend fun WatchClient.upload(
             // ambiguous upload. Its assigned ID and exact META can still confirm it.
             if (!same) {
                 transfers.pending = null
-                error("Проверьте результат предыдущей записи в библиотеке часов.")
+                throw ReaderFailure(Messages.checkLastWrite)
             }
             progress(99)
             return confirm(prior, target, progress)
@@ -171,7 +175,7 @@ internal suspend fun WatchClient.upload(
     // A prior commit can be verified without a new read. Writing bytes over an
     // overlay, even on resume, still requires a verified read in this process.
     if (original?.overlayHash != null && !original.snapshot().contentEquals(transfers.readOverlays[original.id])) {
-        throw Conflict("Перед заменой откройте актуальный текст с отметками на часах.")
+        throw Conflict(Messages.reloadWithEdits)
     }
     if (original != null) checkCurrent(original)
     val blocks = withContext(Dispatchers.Default) { codec.invoke(6, content) }
@@ -194,7 +198,7 @@ internal suspend fun WatchClient.upload(
                 wire.call(Op.COMMIT)
             } catch (e: LinkLost) {
                 // A new connection will check TX_STATUS before considering another BEGIN.
-                throw LinkLost("Связь прервалась при сохранении. Подключитесь снова, чтобы проверить результат.")
+                throw LinkLost(Messages.interruptedSave)
             } catch (e: IllegalStateException) {
                 // Storage may have reported an I/O failure after publishing the root.
                 if (wire.status(tx) != COMMITTED) throw e

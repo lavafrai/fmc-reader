@@ -3,6 +3,7 @@ package ru.lavafrai.reader.ui
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import kotlin.test.*
+import ru.lavafrai.reader.Language
 
 class DocumentTest {
     @Test
@@ -86,11 +87,11 @@ class DocumentTest {
     }
 
     @Test
-    fun exportedNamesAndSizes() {
+    fun exportedNamesAndSizes() = with(MobileStrings(Language.RU)) {
         assertEquals("Путь_туда_обратно.md", fileName("Путь/туда\\обратно", true))
         assertEquals("Документ.txt", fileName("..", false))
         assertEquals("258 Б", sizeLabel(258))
-        assertEquals("1,1 КБ", sizeLabel(1126))
-        assertEquals("5,07 МБ", sizeLabel(5316280))
+        assertEquals("1,1 КиБ", sizeLabel(1126))
+        assertEquals("5,07 МиБ", sizeLabel(5316280))
     }
 }

@@ -34,18 +34,18 @@ class FileSnapshot internal constructor(
         title == draft.title && markdown == draft.markdown && text == draft.text
 }
 
-const val OPEN_READER_HINT = "Откройте приложение Reader на часах и оставьте библиотеку на экране."
+val OPEN_READER_HINT: String get() = Messages.openReader.resolve()
 
 data class ReaderState(
     val device: String? = null,
     val deviceId: String? = null,
     val code: String? = null,
-    val busy: String? = null,
-    val busyHint: String? = null,
+    internal val operation: LocalizedText? = null,
+    internal val operationHint: LocalizedText? = null,
     val saving: Boolean = false,
     val canCancel: Boolean = false,
     val progress: Int? = null,
-    val error: String? = null,
+    internal val failure: LocalizedText? = null,
     val conflict: Boolean = false,
     val canDiscardUpload: Boolean = false,
     val hasPendingUpload: Boolean = false,
@@ -54,6 +54,10 @@ data class ReaderState(
     val draft: Draft? = null,
     val draftKey: Int = 0,
 ) {
+    val busy: String? get() = operation?.resolve()
+    val busyHint: String? get() = operationHint?.resolve()
+    val error: String? get() = failure?.resolve()
+
     val stale: Boolean
         get() {
             val saved = draft?.original ?: return false

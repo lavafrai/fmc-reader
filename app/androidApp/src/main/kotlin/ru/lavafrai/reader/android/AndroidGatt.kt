@@ -28,17 +28,17 @@ private val subscriptions = listOf(GattUuid.NOTIFY, GattUuid.SHELL_NOTIFY, GattU
 private fun String?.isWatch() = this?.startsWith(MODEL, ignoreCase = true) == true
 
 @SuppressLint("MissingPermission")
-private suspend fun scan(scanner: BluetoothLeScanner): List<BluetoothDevice> {
+private suspend fun scan(context: Context, scanner: BluetoothLeScanner): List<BluetoothDevice> {
     val results = Channel<ScanResult>(Channel.BUFFERED)
     val callback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             if (results.trySend(result).isFailure) {
-                results.close(LinkLost("Слишком много устройств поблизости. Повторите поиск."))
+                results.close(LinkLost(context.localized(R.string.scan_overflow)))
             }
         }
 
         override fun onScanFailed(errorCode: Int) {
-            results.close(LinkLost("Не удалось запустить поиск Bluetooth ($errorCode)."))
+            results.close(LinkLost(context.localized(R.string.scan_error, errorCode)))
         }
     }
 
@@ -69,23 +69,25 @@ suspend fun openAndroidGatt(
     choose: suspend (List<String>) -> Int,
 ): GattLink {
     val manager = context.getSystemService(BluetoothManager::class.java)
-        ?: throw LinkLost("Это устройство не поддерживает Bluetooth.")
-    val adapter = manager.adapter?.takeIf { it.isEnabled } ?: throw LinkLost("Включите Bluetooth.")
+        ?: throw LinkLost(context.localized(R.string.bluetooth_unsupported))
+    val adapter = manager.adapter?.takeIf { it.isEnabled }
+        ?: throw LinkLost(context.localized(R.string.bluetooth_disabled))
     val devices = manager.getConnectedDevices(BluetoothProfile.GATT).filter { it.name.isWatch() }.ifEmpty {
         requestScan()
-        scan(adapter.bluetoothLeScanner ?: throw LinkLost("Поиск Bluetooth недоступен."))
+        val scanner = adapter.bluetoothLeScanner ?: throw LinkLost(context.localized(R.string.scan_unavailable))
+        scan(context, scanner)
     }
     val device = when (devices.size) {
-        0 -> throw LinkLost("Часы не найдены. Подключите $MODEL в Nothing X и откройте Reader на часах.")
+        0 -> throw LinkLost(context.localized(R.string.watch_not_found, MODEL))
         1 -> devices.single()
         else -> {
             val labels = devices.map { "${it.name ?: MODEL} · ${it.address.takeLast(5)}" }
             devices[choose(labels)]
         }
     }
-    val link = AndroidGatt(device)
+    val link = AndroidGatt(device, context.applicationContext)
     try {
-        link.connect(context.applicationContext)
+        link.connect()
         return link
     } catch (failure: Throwable) {
         link.close()
@@ -94,7 +96,10 @@ suspend fun openAndroidGatt(
 }
 
 @SuppressLint("MissingPermission")
-private class AndroidGatt(private val device: BluetoothDevice) : BluetoothGattCallback(), GattLink {
+private class AndroidGatt(
+    private val device: BluetoothDevice,
+    private val context: Context,
+) : BluetoothGattCallback(), GattLink {
     override val id: String = device.address
     override val name: String = device.name ?: MODEL
 
@@ -115,12 +120,12 @@ private class AndroidGatt(private val device: BluetoothDevice) : BluetoothGattCa
     @Volatile private var disconnected: LinkLost? = null
 
     @Suppress("DEPRECATION")
-    suspend fun connect(context: Context) {
+    suspend fun connect() {
         request(Operation.CONNECT) {
             client = device.connectGatt(context, false, this, BluetoothDevice.TRANSPORT_LE)
             client != null
         }
-        val gatt = client ?: throw LinkLost("Не удалось подключиться к часам.")
+        val gatt = client ?: throw LinkLost(context.localized(R.string.connection_failed))
         // A refused MTU still permits a long write with response.
         if (gatt.requestMtu(247)) withTimeoutOrNull(3_000) { mtuChanged.await() }
         request(Operation.DISCOVER) { gatt.discoverServices() }
@@ -129,7 +134,8 @@ private class AndroidGatt(private val device: BluetoothDevice) : BluetoothGattCa
         characteristic(GattUuid.SHELL)
         for (uuid in subscriptions) {
             val char = characteristic(uuid)
-            val cccd = char.getDescriptor(CCCD) ?: throw LinkLost("На часах недоступны уведомления Reader.")
+            val cccd = char.getDescriptor(CCCD)
+                ?: throw LinkLost(context.localized(R.string.notifications_unavailable))
             request(Operation.SUBSCRIBE, uuid) {
                 if (!gatt.setCharacteristicNotification(char, true)) return@request false
                 val enable = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
@@ -144,11 +150,11 @@ private class AndroidGatt(private val device: BluetoothDevice) : BluetoothGattCa
     }
 
     private fun characteristic(uuid: String) = characteristics[uuid]
-        ?: throw LinkLost("Часы не поддерживают канал SDK для Reader. Проверьте версию загрузчика.")
+        ?: throw LinkLost(context.localized(R.string.channel_unsupported))
 
     @Suppress("DEPRECATION")
     override suspend fun write(uuid: String, bytes: ByteArray) {
-        val gatt = client ?: throw LinkLost("Соединение с часами закрыто.")
+        val gatt = client ?: throw LinkLost(context.localized(R.string.connection_closed))
         val char = characteristic(uuid)
         val type = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         request(Operation.WRITE, uuid) {
@@ -172,9 +178,9 @@ private class AndroidGatt(private val device: BluetoothDevice) : BluetoothGattCa
         pending = call
         try {
             disconnected?.let { throw it }
-            if (!start()) throw LinkLost("Android отклонил запрос Bluetooth. Подключитесь снова.")
+            if (!start()) throw LinkLost(context.localized(R.string.request_rejected))
             withTimeoutOrNull(15_000) { call.done.await() }
-                ?: throw LinkLost("Часы не ответили на запрос Bluetooth. Подключитесь снова.")
+                ?: throw LinkLost(context.localized(R.string.request_timeout))
         } catch (failure: Throwable) {
             // An unnumbered callback could still arrive after a timeout or cancellation.
             close()
@@ -188,7 +194,7 @@ private class AndroidGatt(private val device: BluetoothDevice) : BluetoothGattCa
         val call = pending ?: return
         if (call.operation != operation || call.uuid != uuid) return
         if (status == BluetoothGatt.GATT_SUCCESS) call.done.complete(Unit)
-        else call.done.completeExceptionally(LinkLost("Ошибка Bluetooth ($status). Подключитесь снова."))
+        else call.done.completeExceptionally(LinkLost(context.localized(R.string.bluetooth_error, status)))
     }
 
     private fun fail(reason: LinkLost) {
@@ -200,7 +206,7 @@ private class AndroidGatt(private val device: BluetoothDevice) : BluetoothGattCa
 
     override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
         if (status != BluetoothGatt.GATT_SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED) {
-            fail(LinkLost("Соединение с часами потеряно. Подключитесь снова."))
+            fail(LinkLost(context.localized(R.string.connection_lost)))
         } else if (newState == BluetoothProfile.STATE_CONNECTED) {
             complete(Operation.CONNECT, status)
         }
@@ -222,7 +228,7 @@ private class AndroidGatt(private val device: BluetoothDevice) : BluetoothGattCa
     private fun enqueue(char: BluetoothGattCharacteristic, value: ByteArray) {
         val packet = Notification(char.uuid.toString(), value.copyOf())
         if (notifications.trySend(packet).isFailure && disconnected == null) {
-            fail(LinkLost("Переполнена очередь Bluetooth. Подключитесь снова."))
+            fail(LinkLost(context.localized(R.string.bluetooth_overflow)))
         }
     }
 
@@ -237,7 +243,7 @@ private class AndroidGatt(private val device: BluetoothDevice) : BluetoothGattCa
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        fail(LinkLost("Соединение с часами закрыто."))
+        fail(LinkLost(context.localized(R.string.connection_closed)))
         val gatt = client ?: return
         // Unregister this client only. Disabling the watch's CCCDs could also
         // stop notifications for Nothing X on the same physical connection.

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="select_watch">Выберите часы</string>
+    <string name="cancel">Отмена</string>
+    <string name="save_picker_unavailable">Системное окно сохранения файла недоступно.</string>
+    <string name="open_picker_unavailable">Системное окно выбора файла недоступно.</string>
+
+    <string name="default_file_name">Документ.txt</string>
+    <string name="file_read_error">Не удалось прочитать файл. Проверьте доступ и повторите попытку.</string>
+    <string name="file_too_large">Файл больше 16 МиБ.</string>
+    <string name="retry_export">Откройте документ и повторите экспорт.</string>
+    <string name="file_write_error">Не удалось сохранить файл. Проверьте доступ и свободное место.</string>
+
+    <string name="nearby_permission">Разрешите доступ к устройствам поблизости в настройках приложения Reader.</string>
+    <string name="scan_overflow">Слишком много устройств поблизости. Повторите поиск.</string>
+    <string name="scan_error">Не удалось запустить поиск Bluetooth (%1$d).</string>
+    <string name="bluetooth_unsupported">Это устройство не поддерживает Bluetooth.</string>
+    <string name="bluetooth_disabled">Включите Bluetooth.</string>
+    <string name="scan_unavailable">Поиск Bluetooth недоступен.</string>
+    <string name="watch_not_found">Часы не найдены. Подключите %1$s в Nothing X и откройте Reader на часах.</string>
+    <string name="connection_failed">Не удалось подключиться к часам.</string>
+    <string name="notifications_unavailable">На часах недоступны уведомления Reader.</string>
+    <string name="channel_unsupported">Часы не поддерживают канал SDK для Reader. Проверьте версию загрузчика.</string>
+    <string name="connection_closed">Соединение с часами закрыто.</string>
+    <string name="request_rejected">Android отклонил запрос Bluetooth. Подключитесь снова.</string>
+    <string name="request_timeout">Часы не ответили на запрос Bluetooth. Подключитесь снова.</string>
+    <string name="bluetooth_error">Ошибка Bluetooth (%1$d). Подключитесь снова.</string>
+    <string name="connection_lost">Соединение с часами потеряно. Подключитесь снова.</string>
+    <string name="bluetooth_overflow">Переполнена очередь Bluetooth. Подключитесь снова.</string>
+</resources>

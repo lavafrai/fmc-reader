@@ -53,7 +53,7 @@ internal fun WatchCard(device: String, onClick: (() -> Unit)? = null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val green = if (colors.primary == Day.primary) Color(0xff3c773e) else colors.primaryContainer
                 Box(Modifier.size(9.dp).background(green, CircleShape))
-                Text("Подключено", fontSize = 14.sp)
+                Text(LocalStrings.current.connected, fontSize = 14.sp)
                 if (onClick != null) Symbol(Glyph.Down, 16.dp)
             }
         }
@@ -62,11 +62,11 @@ internal fun WatchCard(device: String, onClick: (() -> Unit)? = null) {
 
 private enum class LibraryAction { Add, Full, Menu, Rename, Format, Delete, ExportBase }
 
-private fun Document.details(showNumber: Boolean): String = buildString {
-    if (showNumber) append("№$id · ")
+private fun Document.details(strings: MobileStrings, showNumber: Boolean): String = buildString {
+    if (showNumber) append(strings.number(id)).append(" · ")
     append(format(markdown))
     append(" · ")
-    append(sizeLabel(size).replace(' ', '\u00A0'))
+    append(strings.sizeLabel(size).replace(' ', '\u00A0'))
     editsIssue?.let { append(" · ").append(it.label) }
 }
 
@@ -83,6 +83,7 @@ internal fun Library(
     session: () -> Unit,
     modifier: Modifier,
 ) {
+    val strings = LocalStrings.current
     var action by retain { mutableStateOf<LibraryAction?>(null) }
     var document by retain { mutableStateOf<Document?>(null) }
     val dismiss = { action = null }
@@ -105,10 +106,10 @@ internal fun Library(
                     maxItemsInEachRow = if (largeText) 1 else 2,
                 ) {
                     Text(
-                        "Библиотека", fontSize = if (largeText) 22.sp else 28.sp, lineHeight = if (largeText) 26.sp else 32.sp,
+                        strings.library, fontSize = if (largeText) 22.sp else 28.sp, lineHeight = if (largeText) 26.sp else 32.sp,
                         fontWeight = FontWeight.SemiBold, letterSpacing = (-.8).sp,
                     )
-                    Text("${documents.size} из ${state.capacity}", color = colors.onSurfaceVariant, fontSize = 14.sp)
+                    Text(strings.capacity(documents.size, state.capacity), color = colors.onSurfaceVariant, fontSize = 14.sp)
                 }
                 if (documents.isNotEmpty()) LibrarySearch(query, updateQuery)
                 Spacer(Modifier.height(10.dp))
@@ -119,10 +120,10 @@ internal fun Library(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        if (documents.isEmpty()) "На часах пока нет документов" else "Ничего не найдено",
+                        if (documents.isEmpty()) strings.emptyLibrary else strings.noResults,
                         fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     )
-                    if (query.isNotEmpty()) TextButton(onClick = { updateQuery("") }) { Text("Сбросить поиск") }
+                    if (query.isNotEmpty()) TextButton(onClick = { updateQuery("") }) { Text(strings.resetSearch) }
                 }
             }
             items(showing, key = { it.id }) { doc ->
@@ -153,19 +154,19 @@ internal fun Library(
                                 fontSize = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = (-.15).sp,
                             )
                             Text(
-                                doc.details(showNumber = duplicate),
+                                doc.details(strings, showNumber = duplicate),
                                 color = colors.onSurfaceVariant, fontSize = 13.5.sp, lineHeight = 19.sp,
                             )
                         }
                     }
                     if (!active || !doc.editsAvailable) {
-                        Tool(Glyph.More, "Действия с документом №${doc.id} «${doc.title}»") { showMenu() }
+                        Tool(Glyph.More, strings.actions(doc.id, doc.title)) { showMenu() }
                     }
                 }
             }
         }
         MainAction(
-            if (largeText) "Добавить" else "Добавить документ",
+            if (largeText) strings.add else strings.addDocument,
             Glyph.Plus, Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 13.dp)
                 .heightIn(min = 56.dp),
         ) { action = if (full) LibraryAction.Full else LibraryAction.Add }
@@ -173,13 +174,13 @@ internal fun Library(
 
     val doc = document
     when (action) {
-        LibraryAction.Add -> ReaderDialog("Добавить документ", dismiss) {
+        LibraryAction.Add -> ReaderDialog(strings.addDocument, dismiss) {
             Column {
-                ActionRow("Новый документ", Glyph.Edit) {
+                ActionRow(strings.newDocument, Glyph.Edit) {
                     dismiss()
                     navigate { controller.newDraft() }
                 }
-                if (openFile != null) ActionRow("Открыть файл", Glyph.Upload) {
+                if (openFile != null) ActionRow(strings.openFile, Glyph.Upload) {
                     dismiss()
                     navigate(openFile)
                 }
@@ -187,57 +188,57 @@ internal fun Library(
         }
         LibraryAction.Full -> FullLibrary(dismiss)
         LibraryAction.Menu -> if (doc != null) ReaderDialog(doc.title, dismiss) {
-            Text(doc.details(showNumber = true), color = colors.onSurfaceVariant)
+            Text(doc.details(strings, showNumber = true), color = colors.onSurfaceVariant)
             doc.editsIssue?.let { issue ->
                 Text(issue.guidance)
                 Column {
-                    ActionRow("Обновить библиотеку", Glyph.Redo) {
+                    ActionRow(strings.refresh, Glyph.Redo) {
                         dismiss()
                         controller.refresh()
                     }
-                    if (saveFile != null) ActionRow("Сохранить исходник", Glyph.Download) {
+                    if (saveFile != null) ActionRow(strings.saveOriginal, Glyph.Download) {
                         action = LibraryAction.ExportBase
                     }
                 }
-                TextButton(onClick = dismiss, modifier = Modifier.align(Alignment.End)) { Text("Закрыть") }
+                TextButton(onClick = dismiss, modifier = Modifier.align(Alignment.End)) { Text(strings.close) }
                 return@ReaderDialog
             }
             Column {
                 HorizontalDivider()
-                ActionRow("Переименовать", Glyph.Edit) { action = LibraryAction.Rename }
-                ActionRow("Формат", Glyph.Format) { action = LibraryAction.Format }
-                if (saveFile != null) ActionRow("Сохранить в файл", Glyph.Download) {
+                ActionRow(strings.rename, Glyph.Edit) { action = LibraryAction.Rename }
+                ActionRow(strings.format, Glyph.Format) { action = LibraryAction.Format }
+                if (saveFile != null) ActionRow(strings.saveFile, Glyph.Download) {
                     dismiss()
-                    controller.export(doc) { text -> saveFile(fileName(doc.title, doc.markdown), text) {} }
+                    controller.export(doc) { text -> saveFile(strings.fileName(doc.title, doc.markdown), text) {} }
                 }
-                ActionRow("Удалить с часов", Glyph.Trash, destructive = true) { action = LibraryAction.Delete }
+                ActionRow(strings.deleteFromWatch, Glyph.Trash, destructive = true) { action = LibraryAction.Delete }
             }
         }
-        LibraryAction.ExportBase -> if (doc != null && saveFile != null) ReaderDialog("Сохранить исходник?", dismiss) {
-            Text("В копию «${doc.title}» не попадут отметки, сделанные на часах. Документ на часах останется без изменений.")
-            Confirm("Сохранить", dismiss) {
+        LibraryAction.ExportBase -> if (doc != null && saveFile != null) ReaderDialog(strings.confirmSaveOriginal, dismiss) {
+            Text(strings.originalHint(doc.title))
+            Confirm(strings.save, dismiss) {
                 dismiss()
                 controller.exportBase(doc) { text ->
-                    saveFile(fileName("${doc.title} (исходник)", doc.markdown), text) {}
+                    saveFile(strings.fileName(strings.originalTitle(doc.title), doc.markdown), text) {}
                 }
             }
         }
-        LibraryAction.Rename -> if (doc != null) NameDialog("Переименовать", doc.title, dismiss) { title, _ ->
+        LibraryAction.Rename -> if (doc != null) NameDialog(strings.rename, doc.title, dismiss) { title, _ ->
             dismiss()
             if (title != doc.title) controller.rename(doc, title)
         }
-        LibraryAction.Format -> if (doc != null) ReaderDialog("Формат документа", dismiss) {
-            var md by remember { mutableStateOf(doc.markdown) }
-            Text("Формат меняет отображение. Исходный текст сохранится.")
+        LibraryAction.Format -> if (doc != null) ReaderDialog(strings.documentFormat, dismiss) {
+            var md by retain { mutableStateOf(doc.markdown) }
+            Text(strings.formatHint)
             FormatPicker(md) { md = it }
-            Confirm("Применить", dismiss, enabled = md != doc.markdown) {
+            Confirm(strings.apply, dismiss, enabled = md != doc.markdown) {
                 dismiss()
                 controller.setFormat(doc, md)
             }
         }
-        LibraryAction.Delete -> if (doc != null) ReaderDialog("Удалить №${doc.id} «${doc.title}»?", dismiss) {
-            Text("На часах исчезнут документ, отметки и закладки. Отменить удаление нельзя.")
-            Confirm("Удалить", dismiss, destructive = true) {
+        LibraryAction.Delete -> if (doc != null) ReaderDialog(strings.confirmDelete(doc.id, doc.title), dismiss) {
+            Text(strings.deleteWarning)
+            Confirm(strings.delete, dismiss, destructive = true) {
                 dismiss()
                 controller.delete(doc)
             }
@@ -248,20 +249,22 @@ internal fun Library(
 
 @Composable
 internal fun FullLibrary(dismiss: () -> Unit) {
-    ReaderDialog("Библиотека заполнена", dismiss) {
-        Text("Чтобы добавить документ, освободите место на часах. Существующие документы можно редактировать.")
-        TextButton(onClick = dismiss, modifier = Modifier.align(Alignment.End)) { Text("Понятно") }
+    val strings = LocalStrings.current
+    ReaderDialog(strings.fullLibrary, dismiss) {
+        Text(strings.fullLibraryHint)
+        TextButton(onClick = dismiss, modifier = Modifier.align(Alignment.End)) { Text(strings.ok) }
     }
 }
 
 @Composable
 private fun LibrarySearch(query: String, update: (String) -> Unit) {
+    val strings = LocalStrings.current
     BasicTextField(
         value = query, onValueChange = update, singleLine = true,
         textStyle = TextStyle(fontSize = 16.sp, color = colors.onSurface),
         cursorBrush = SolidColor(colors.primary),
         modifier = Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(14.dp))
-            .semantics { contentDescription = "Поиск по названию" },
+            .semantics { contentDescription = strings.searchTitle },
     ) { field ->
         Row(
             Modifier.heightIn(min = 48.dp).padding(start = 15.dp),
@@ -270,10 +273,10 @@ private fun LibrarySearch(query: String, update: (String) -> Unit) {
             Symbol(Glyph.Search, 20.dp, colors.onSurfaceVariant)
             Spacer(Modifier.width(13.dp))
             Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) Text("Поиск по названию", color = colors.onSurfaceVariant)
+                if (query.isEmpty()) Text(strings.searchTitle, color = colors.onSurfaceVariant)
                 field()
             }
-            if (query.isNotEmpty()) Tool(Glyph.Close, "Очистить поиск") { update("") }
+            if (query.isNotEmpty()) Tool(Glyph.Close, strings.clearSearch) { update("") }
         }
     }
 }

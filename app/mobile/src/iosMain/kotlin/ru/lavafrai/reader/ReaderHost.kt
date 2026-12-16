@@ -16,6 +16,11 @@ interface ReaderFiles {
 }
 
 class ReaderHost {
+    init {
+        // The native iOS file and Bluetooth dialogs are still Russian-only.
+        ReaderLocale.language = Language.RU
+    }
+
     private val scope = MainScope()
     private var presenter: UIViewController? = null
     private var importing: CompletableDeferred<Pair<String, ByteArray>>? = null

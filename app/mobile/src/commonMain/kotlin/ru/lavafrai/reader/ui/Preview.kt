@@ -30,6 +30,7 @@ internal fun Preview(
     scroll: LazyListState,
     toggle: (Int, Boolean) -> String,
 ) {
+    val strings = LocalStrings.current
     var index by remember(markdown) { mutableStateOf<PreviewLines?>(null) }
     val rows = index
     if (rows == null || rows.source != text) {
@@ -53,7 +54,7 @@ internal fun Preview(
             Modifier.fillMaxSize(), state = scroll,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 54.dp),
         ) {
-            if (text.isEmpty()) item { Text("Здесь пока нет текста", color = colors.onSurfaceVariant) }
+            if (text.isEmpty()) item { Text(strings.emptyPreview, color = colors.onSurfaceVariant) }
             items(rows.size) { index ->
                 val row = rows[index]
                 val source = text.substring(row.start, row.end)
@@ -69,9 +70,9 @@ internal fun Preview(
         }
     }
     address?.let { link ->
-        ReaderDialog("Адрес ссылки", { address = null }) {
+        ReaderDialog(strings.linkAddress, { address = null }) {
             SelectionContainer { Text(link) }
-            TextButton(onClick = { address = null }, modifier = Modifier.align(Alignment.End)) { Text("Закрыть") }
+            TextButton(onClick = { address = null }, modifier = Modifier.align(Alignment.End)) { Text(strings.close) }
         }
     }
 }

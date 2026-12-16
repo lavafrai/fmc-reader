@@ -3,6 +3,9 @@ package ru.lavafrai.reader.protocol
 import kotlinx.coroutines.*
 import ru.lavafrai.reader.Conflict
 import ru.lavafrai.reader.LinkLost
+import ru.lavafrai.reader.LocalizedFailure
+import ru.lavafrai.reader.Messages
+import ru.lavafrai.reader.ReaderFailure
 import ru.lavafrai.reader.ReaderPackets
 import kotlin.time.TimeSource
 
@@ -30,7 +33,7 @@ internal fun Int.le() = ByteArray(4) { (this ushr (8 * it)).toByte() }
 internal fun Boolean.flag(): Byte = if (this) 1 else 0
 
 internal fun validate(ok: Boolean) {
-    if (!ok) throw LinkLost("Некорректный ответ Reader. Подключитесь заново.")
+    if (!ok) throw LinkLost(Messages.invalidReply)
 }
 
 internal fun frames(op: Int, session: Int, seq: Int, data: ByteArray, status: Int = 0): List<ByteArray> {
@@ -80,24 +83,24 @@ internal class Assembly(private val op: Op, private val session: Int, private va
 }
 
 private fun incompatible(): Nothing =
-    throw LinkLost("Версии протокола не совпадают. Обновите Reader на часах и приложение.")
+    throw LinkLost(Messages.versionMismatch)
 
 private fun checkStatus(code: Int, opening: Boolean = false) {
     when (code) {
         0 -> return
-        2 -> throw LinkLost(if (opening) "Часы отклонили подключение." else "Сеанс завершён на часах.")
+        2 -> throw LinkLost(if (opening) Messages.connectionRejected else Messages.sessionEnded)
         3 -> incompatible()
-        4 -> throw LinkLost("Нарушена последовательность обмена. Подключитесь заново.")
-        5 -> error("Не удалось прочитать или записать данные на часах.")
-        6 -> error("На часах не хватает места или библиотека заполнена.")
-        7 -> error("Часы обнаружили повреждённые данные.")
-        8 -> error("Часы отклонили запрос. Проверьте документ.")
-        9 -> throw Conflict("Документ или его часть недоступны на часах.")
-        10 -> throw Conflict("На часах другая версия документа.")
+        4 -> throw LinkLost(Messages.outOfSequence)
+        5 -> throw ReaderFailure(Messages.storageError)
+        6 -> throw ReaderFailure(Messages.storageFull)
+        7 -> throw ReaderFailure(Messages.corruptData)
+        8 -> throw ReaderFailure(Messages.invalidRequest)
+        9 -> throw Conflict(Messages.missingData)
+        10 -> throw Conflict(Messages.versionChanged)
         11 -> if (opening) {
-            error("Reader занят. Завершите предыдущий сеанс на часах и подключитесь снова.")
-        } else error("Reader занят. Завершите прерванную запись с исходного устройства.")
-        else -> throw LinkLost("Неизвестный ответ Reader ($code).")
+            throw ReaderFailure(Messages.sessionBusy)
+        } else throw ReaderFailure(Messages.writeBusy)
+        else -> throw LinkLost(Messages.unknownReply(code))
     }
 }
 
@@ -121,12 +124,12 @@ internal class Wire(private val packets: ReaderPackets, private val session: Int
                     delay(500)
                 }
             }
-        } ?: throw LinkLost("Время подтверждения истекло. Подключитесь заново.")
+        } ?: throw LinkLost(Messages.confirmationTimeout)
     }
 
     suspend fun call(op: Op, body: ByteArray = byteArrayOf()): ByteArray {
         currentCoroutineContext().ensureActive()
-        if (!active || seq == Int.MAX_VALUE - 1) throw LinkLost("Подключитесь к часам заново.")
+        if (!active || seq == Int.MAX_VALUE - 1) throw LinkLost(Messages.reconnect)
         seq++
         val (status, data) = try {
             command(op, body)
@@ -154,7 +157,7 @@ internal class Wire(private val packets: ReaderPackets, private val session: Int
         withContext(NonCancellable) {
             val (status, data) = withTimeoutOrNull(DRAIN_MS) {
                 exchange(Op.CLOSE, byteArrayOf(), currentCoroutineContext().job, id, number)
-            } ?: throw LinkLost("Часы не подтвердили завершение сеанса. Проверьте подключение на часах.")
+            } ?: throw LinkLost(Messages.disconnectTimeout)
             validate(data.isEmpty())
             // A stale ID is denied when the session already expired or belongs to someone else.
             if (status != 2) checkStatus(status)
@@ -175,7 +178,7 @@ internal class Wire(private val packets: ReaderPackets, private val session: Int
                 } catch (_: CancellationException) {
                     withTimeoutOrNull(DRAIN_MS) { reply.await() } ?: run {
                         reply.cancel()
-                        throw LinkLost("Часы не ответили при отмене. Подключитесь снова и проверьте результат.")
+                        throw LinkLost(Messages.cancelTimeout)
                     }
                 }
             }
@@ -184,7 +187,7 @@ internal class Wire(private val packets: ReaderPackets, private val session: Int
 
     private suspend fun request(op: Op, body: ByteArray, caller: Job): Pair<Int, ByteArray> = when (op) {
         Op.INFO -> withTimeoutOrNull(5_000) { exchange(op, body, caller) }
-            ?: throw LinkLost("Reader не отвечает. Откройте библиотеку на часах.")
+            ?: throw LinkLost(Messages.readerTimeout)
         Op.RENAME, Op.DELETE, Op.SET_FORMAT -> {
             // One deadline for all fragments, SDK acknowledgements and retries.
             // Reconnection will fetch the authoritative catalog.
@@ -193,7 +196,7 @@ internal class Wire(private val packets: ReaderPackets, private val session: Int
             } catch (_: LinkLost) {
                 null
             }
-            result ?: throw LinkLost("Результат изменения неизвестен. Подключитесь снова и проверьте библиотеку.")
+            result ?: throw LinkLost(Messages.unknownResult)
         }
         else -> exchange(op, body, caller)
     }
@@ -216,7 +219,7 @@ internal class Wire(private val packets: ReaderPackets, private val session: Int
         }
         try {
             for (seconds in waits) {
-                if (!caller.isActive) throw LinkLost("Не удалось подтвердить отмену. Подключитесь снова.")
+                if (!caller.isActive) throw LinkLost(Messages.cancelUnconfirmed)
                 for (frame in request) {
                     currentCoroutineContext().ensureActive()
                     packets.send(frame)
@@ -235,8 +238,8 @@ internal class Wire(private val packets: ReaderPackets, private val session: Int
         } catch (e: LinkLost) {
             throw e
         } catch (e: Exception) {
-            throw LinkLost(e.message ?: "Потеряна связь с часами.")
+            throw LinkLost((e as? LocalizedFailure)?.reason ?: Messages.linkLost)
         }
-        throw LinkLost("Reader не отвечает. Откройте библиотеку на часах и подключитесь заново.")
+        throw LinkLost(Messages.readerUnresponsive)
     }
 }

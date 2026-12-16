@@ -139,7 +139,7 @@ class WireTest {
             wire.open { fail() }
             val start = testScheduler.currentTime
             val lost = assertFailsWith<LinkLost> { wire.call(op) }
-            assertContains(lost.message.orEmpty(), "Результат изменения неизвестен")
+            assertContains(lost.message.orEmpty(), "Couldn’t confirm the change")
             assertEquals(15_000L, testScheduler.currentTime - start)
             assertFailsWith<LinkLost> { wire.call(Op.INFO) }
         }

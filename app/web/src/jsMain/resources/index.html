@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
@@ -8,6 +8,7 @@
   <title>Reader · CMF Watch Pro 2</title>
   <link rel="license" href="LICENSE.txt">
   <link rel="stylesheet" href="style.css">
+  <script defer src="locale.js"></script>
   <script defer src="icons.js"></script>
   <script defer src="art.js"></script>
   <script defer src="markdown.js"></script>
@@ -17,16 +18,19 @@
 </head>
 <body>
   <header id="bar"></header>
-  <main id="main"><p role="status">Загружаем Reader…</p></main>
+  <main id="main"><p role="status"></p></main>
   <input hidden id="file" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown">
   <dialog id="dialog" aria-labelledby="heading"></dialog>
   <dialog id="busy" aria-labelledby="operation" aria-describedby="pair">
     <h2 id="operation"></h2>
     <div id="pair" aria-live="polite"></div>
-    <progress max="100" aria-label="Прогресс"></progress>
+    <progress max="100"></progress>
     <p id="percent" role="status"></p>
-    <footer><button type="button" data-do="cancel">Отменить</button></footer>
+    <footer><button type="button" data-do="cancel"></button></footer>
   </dialog>
-  <noscript>Для работы Reader включите JavaScript.</noscript>
+  <noscript>
+    <p>Enable JavaScript to use Reader.</p>
+    <p lang="ru">Для работы Reader включите JavaScript.</p>
+  </noscript>
 </body>
 </html>

@@ -1,4 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Reader</string>
+    <string name="app_name" translatable="false">Reader</string>
+    <string name="select_watch">Choose a watch</string>
+    <string name="cancel">Cancel</string>
+    <string name="save_picker_unavailable">The system file saver is unavailable.</string>
+    <string name="open_picker_unavailable">The system file picker is unavailable.</string>
+
+    <string name="default_file_name">Document.txt</string>
+    <string name="file_read_error">Could not read the file. Check file permissions and try again.</string>
+    <string name="file_too_large">The file exceeds 16 MiB.</string>
+    <string name="retry_export">Open the document and try exporting it again.</string>
+    <string name="file_write_error">Could not save the file. Check file permissions and available space.</string>
+
+    <string name="nearby_permission">Allow access to nearby devices in the app settings for Reader.</string>
+    <string name="scan_overflow">Too many nearby devices. Scan again.</string>
+    <string name="scan_error">Could not start the Bluetooth scan (%1$d).</string>
+    <string name="bluetooth_unsupported">This device does not support Bluetooth.</string>
+    <string name="bluetooth_disabled">Turn on Bluetooth.</string>
+    <string name="scan_unavailable">Bluetooth scanning is unavailable.</string>
+    <string name="watch_not_found">Watch not found. Connect your %1$s in Nothing X and open Reader on the watch.</string>
+    <string name="connection_failed">Could not connect to the watch.</string>
+    <string name="notifications_unavailable">Reader notifications are unavailable on the watch.</string>
+    <string name="channel_unsupported">The watch does not support the Reader SDK channel. Check the loader version.</string>
+    <string name="connection_closed">The connection to the watch is closed.</string>
+    <string name="request_rejected">Android rejected the Bluetooth request. Reconnect to the watch.</string>
+    <string name="request_timeout">The watch did not respond to the Bluetooth request. Reconnect to the watch.</string>
+    <string name="bluetooth_error">Bluetooth error (%1$d). Reconnect to the watch.</string>
+    <string name="connection_lost">Lost connection to the watch. Reconnect to continue.</string>
+    <string name="bluetooth_overflow">The Bluetooth queue is full. Reconnect to the watch.</string>
 </resources>

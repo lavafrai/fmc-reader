@@ -8,7 +8,9 @@ object GattUuid {
     const val DATA = "02f00000-0000-0000-0000-00000000ffe2"
 }
 
-class LinkLost(message: String) : Exception(message)
+class LinkLost(override val reason: LocalizedText) : Exception(reason.resolve()), LocalizedFailure {
+    constructor(message: String) : this(LocalizedText { message })
+}
 
 class Notification(val uuid: String, val bytes: ByteArray)
 

@@ -23,14 +23,14 @@ internal class SdkChannel(private val link: GattLink, private val codec: Codec) 
         key = withTimeoutOrNull(12_000) {
             link.write(GattUuid.SHELL, "AT GETSECRET\r\n".encodeToByteArray())
             readSessionKey()
-        } ?: throw LinkLost("Канал Reader не отвечает. Проверьте версию загрузчика.")
+        } ?: throw LinkLost(Messages.channelTimeout)
         val state = withTimeoutOrNull(8_000) {
             write(PING, byteArrayOf(0))
             waitFor(STATE)
         }
         if (state == null || state.size != 3 || state[0] != 0.toByte() ||
             state[1] == (-1).toByte() || state[2].toInt() and 1 == 0
-        ) throw LinkLost("Откройте библиотеку Reader на часах и подключитесь снова.")
+        ) throw LinkLost(Messages.openAndRetry)
         slot = state[1]
         valid = true
     }
@@ -48,7 +48,7 @@ internal class SdkChannel(private val link: GattLink, private val codec: Codec) 
             if (hex.length != 32 || !hex.all { it.digitToIntOrNull(16) != null }) break
             return hex.hexToByteArray()
         }
-        throw LinkLost("Некорректный ответ канала часов.")
+        throw LinkLost(Messages.invalidChannelResponse)
     }
 
     private suspend fun write(command: Int, payload: ByteArray) {
@@ -57,7 +57,7 @@ internal class SdkChannel(private val link: GattLink, private val codec: Codec) 
     }
 
     override suspend fun send(packet: ByteArray) {
-        if (!valid) throw LinkLost("Подключитесь к часам заново.")
+        if (!valid) throw LinkLost(Messages.reconnect)
         // Never allow a late, unnumbered ACK to be consumed by another command.
         valid = false
         var backoff = 25L
@@ -67,19 +67,19 @@ internal class SdkChannel(private val link: GattLink, private val codec: Codec) 
                 val ack = withTimeoutOrNull(8_000) {
                     write(MESSAGE, byteArrayOf(slot) + packet)
                     waitFor(ACK)
-                } ?: throw LinkLost("Часы не подтвердили получение пакета.")
+                } ?: throw LinkLost(Messages.packetTimeout)
                 when (ack.firstOrNull()?.toInt()) {
                     0 -> sent = true
                     8, 9 -> {
                         delay(backoff)
                         backoff = (2 * backoff).coerceAtMost(500)
                     }
-                    7 -> throw LinkLost("Откройте Reader на часах.")
-                    else -> throw LinkLost("Часы отклонили пакет.")
+                    7 -> throw LinkLost(Messages.openOnWatch)
+                    else -> throw LinkLost(Messages.packetRejected)
                 }
             }
         }
-        if (accepted == null) throw LinkLost("Reader на часах не принимает данные.")
+        if (accepted == null) throw LinkLost(Messages.notAcceptingData)
         valid = true
     }
 
@@ -110,7 +110,7 @@ internal class SdkChannel(private val link: GattLink, private val codec: Codec) 
                 if (decoded.size < 5 || decoded[3] != slot) continue
                 val event = decoded.copyOfRange(4, decoded.size)
                 if (expected == EVENT) return event
-                if (events.size >= 64) throw LinkLost("Очередь сообщений часов переполнена.")
+                if (events.size >= 64) throw LinkLost(Messages.queueFull)
                 events.addLast(event)
             } else if (command == expected) {
                 return decoded.copyOfRange(2, decoded.size)

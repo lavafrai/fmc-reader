@@ -87,25 +87,30 @@ class ReaderController internal constructor(
         }
     }
 
-    fun clearError() = update { copy(error = null, conflict = false, canDiscardUpload = false) }
+    fun clearError() = update { copy(failure = null, conflict = false, canDiscardUpload = false) }
 
-    fun reportError(message: String) = update { copy(error = message, conflict = false, canDiscardUpload = false) }
+    fun reportError(message: String) = reportError(LocalizedText { message })
+
+    fun reportError(message: LocalizedText) = update {
+        copy(failure = message, conflict = false, canDiscardUpload = false)
+    }
 
     private fun launch(
-        label: String,
+        label: LocalizedText,
         cancellable: Boolean = true,
         saving: Boolean = false,
-        hint: String? = null,
+        hint: LocalizedText? = null,
         action: suspend () -> Unit,
     ) {
-        if (disposed || state.value.busy != null) return
+        if (disposed || state.value.operation != null) return
         val connected = state.value.connected
         val monitor = heartbeat
         monitor?.cancel()
         update {
             copy(
-                busy = label, busyHint = hint, saving = saving, canCancel = cancellable, progress = null, code = null,
-                error = null, conflict = false, canDiscardUpload = false,
+                operation = label, operationHint = hint, saving = saving, canCancel = cancellable,
+                progress = null, code = null,
+                failure = null, conflict = false, canDiscardUpload = false,
             )
         }
         work = scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -132,7 +137,7 @@ class ReaderController internal constructor(
                         documents = if (latest == null) documents else documents.map {
                             if (it.id == latest.id) latest else it
                         },
-                        error = e.message ?: "Не удалось выполнить действие.",
+                        failure = (e as? LocalizedFailure)?.reason ?: Messages.actionFailed,
                         conflict = e is Conflict,
                         canDiscardUpload = e is PendingUpload && this.connected,
                     )
@@ -140,7 +145,7 @@ class ReaderController internal constructor(
             } finally {
                 update {
                     copy(
-                        busy = null, busyHint = null, saving = false, canCancel = false, progress = null, code = null,
+                        operation = null, operationHint = null, saving = false, canCancel = false, progress = null, code = null,
                         hasPendingUpload = connection?.session?.hasPendingUpload == true,
                     )
                 }
@@ -150,14 +155,14 @@ class ReaderController internal constructor(
     }
 
     private fun withWatch(
-        label: String,
+        label: LocalizedText,
         cancellable: Boolean = true,
         saving: Boolean = false,
         action: suspend LibrarySession.() -> Unit,
     ) {
         val selected = connection
         if (selected == null || !state.value.connected) {
-            reportError("Подключите часы и откройте библиотеку Reader.")
+            reportError(Messages.connectFirst)
             return
         }
         launch(label, cancellable, saving) { selected.session.action() }
@@ -165,18 +170,18 @@ class ReaderController internal constructor(
 
     fun connect() {
         if (connection != null) return
-        launch("Подключение", hint = OPEN_READER_HINT) {
+        launch(Messages.connecting, hint = Messages.openReader) {
             val link = openConnection()
             connection = link
             link.session.open { digits ->
                 update {
                     copy(
                         code = digits,
-                        busyHint = "Если код совпадает, подтвердите подключение в Reader на часах в течение минуты.",
+                        operationHint = Messages.confirmCode,
                     )
                 }
             }
-            update { copy(code = null, busyHint = null, busy = "Читаем библиотеку") }
+            update { copy(code = null, operationHint = null, operation = Messages.loadingLibrary) }
             link.session.reload()
             link.session.reconcileDraft()
         }
@@ -185,7 +190,7 @@ class ReaderController internal constructor(
     fun setForeground(active: Boolean) {
         if (foreground == active) return
         foreground = active
-        if (active && state.value.busy == null) schedulePing(immediate = true) else heartbeat?.cancel()
+        if (active && state.value.operation == null) schedulePing(immediate = true) else heartbeat?.cancel()
     }
 
     private fun schedulePing(immediate: Boolean = false) {
@@ -202,7 +207,7 @@ class ReaderController internal constructor(
                 } catch (e: Exception) {
                     if (connection === link) {
                         dropConnection()
-                        reportError((e as? LinkLost)?.message ?: "Связь с часами потеряна. Подключитесь снова.")
+                        reportError((e as? LinkLost)?.reason ?: Messages.disconnected)
                     }
                     break
                 }
@@ -224,7 +229,7 @@ class ReaderController internal constructor(
         }
     }
 
-    fun disconnect() = withWatch("Завершаем сеанс", cancellable = false) {
+    fun disconnect() = withWatch(Messages.disconnecting, cancellable = false) {
         try {
             close()
         } finally {
@@ -234,7 +239,9 @@ class ReaderController internal constructor(
 
     fun cancel() {
         if (!state.value.canCancel) return
-        update { copy(busy = "Отменяем…", busyHint = null, code = null, canCancel = false, progress = null) }
+        update {
+            copy(operation = Messages.cancelling, operationHint = null, code = null, canCancel = false, progress = null)
+        }
         work?.cancel()
     }
 
@@ -257,7 +264,7 @@ class ReaderController internal constructor(
         }
     }
 
-    fun refresh() = withWatch("Читаем библиотеку") {
+    fun refresh() = withWatch(Messages.loadingLibrary) {
         reload()
         reconcileDraft()
     }
@@ -267,7 +274,7 @@ class ReaderController internal constructor(
         val snapshot = state.value
         val active = snapshot.draft ?: return
         if (active.deviceId != null && active.deviceId != snapshot.deviceId) {
-            throw Conflict("Выбраны другие часы. Сохраните копию или вернитесь к исходным часам.")
+            throw Conflict(Messages.otherWatch)
         }
         if (hasPendingUpload && discard == null) {
             val saved = verifyUpload(active)
@@ -279,7 +286,7 @@ class ReaderController internal constructor(
         val original = active.original ?: return
         if (!snapshot.stale) return
         val latest = snapshot.documents.firstOrNull { it.id == original.id }
-            ?: throw Conflict("Документ удалён с часов. Сохраните копию, чтобы оставить текст.")
+            ?: throw Conflict(Messages.documentRemoved)
         // A lost SET_FORMAT reply can be verified without replacing any newer edits.
         if (discard == null && active.markdown != original.markdown &&
             original.copy(markdown = active.markdown).matches(latest)
@@ -289,16 +296,16 @@ class ReaderController internal constructor(
             return
         }
         if (active.dirty && discard == null) {
-            throw Conflict("На часах другая версия. Ваши правки остались в редакторе.")
+            throw Conflict(Messages.draftConflict)
         }
-        update { copy(busy = "Обновляем документ") }
+        update { copy(operation = Messages.refreshingDocument) }
         readDraft(latest, discard ?: active)
     }
 
     /** The caller confirms discarding any local edits before invoking this action. */
     fun reloadDraft() {
         val confirmed = state.value.draft ?: return
-        withWatch("Читаем библиотеку") {
+        withWatch(Messages.loadingLibrary) {
             reload()
             reconcileDraft(discard = confirmed)
         }
@@ -307,12 +314,12 @@ class ReaderController internal constructor(
     fun open(document: Document) {
         if (!canReplaceDraft()) return
         val previous = state.value.draft
-        withWatch("Читаем документ") { readDraft(document, previous) }
+        withWatch(Messages.loadingDocument) { readDraft(document, previous) }
     }
 
     private fun checkDraft(previous: Draft?) {
         if (state.value.draft !== previous) {
-            throw Conflict("Текст изменился во время чтения. Ваши правки остались в редакторе.")
+            throw Conflict(Messages.changedWhileReading)
         }
     }
 
@@ -325,15 +332,15 @@ class ReaderController internal constructor(
     }
 
     fun export(document: Document, onText: (String) -> Unit) =
-        withWatch("Читаем документ") { onText(read(document, ::progress)) }
+        withWatch(Messages.loadingDocument) { onText(read(document, ::progress)) }
 
     fun exportBase(document: Document, onText: (String) -> Unit) =
-        withWatch("Читаем исходный текст") { onText(readBase(document, ::progress)) }
+        withWatch(Messages.loadingOriginal) { onText(readBase(document, ::progress)) }
 
     private fun canReplaceDraft(): Boolean {
-        if (disposed || state.value.busy != null) return false
+        if (disposed || state.value.operation != null) return false
         if (state.value.draft?.needsDiscard == true) {
-            reportError("Сохраните изменения или закройте текущий черновик.")
+            reportError(Messages.finishDraft)
             return false
         }
         return true
@@ -349,15 +356,15 @@ class ReaderController internal constructor(
         if (!canReplaceDraft()) return
         try {
             replaceDraft(decodeFile(name, bytes))
-        } catch (e: IllegalArgumentException) {
-            reportError(e.message.orEmpty())
+        } catch (e: InvalidInput) {
+            reportError(e.reason)
         }
     }
 
     fun importFile(load: suspend () -> Pair<String, ByteArray>) {
         if (!canReplaceDraft()) return
         val previous = state.value.draft
-        launch("Открываем файл") {
+        launch(Messages.openingFile) {
             val (name, bytes) = load()
             currentCoroutineContext().ensureActive()
             val next = withContext(Dispatchers.Default) { decodeFile(name, bytes) }
@@ -367,9 +374,9 @@ class ReaderController internal constructor(
     }
 
     private fun decodeFile(name: String, bytes: ByteArray): Draft {
-        require(bytes.size <= MAX_FILE_BYTES) { "Файл больше 16 МиБ." }
+        if (bytes.size > MAX_FILE_BYTES) throw InvalidInput(Messages.fileTooLarge)
         val text = runCatching { bytes.utf8() }.getOrNull()
-        require(text != null && '\u0000' !in text) { "Откройте текстовый файл в кодировке UTF-8." }
+        if (text == null || '\u0000' in text) throw InvalidInput(Messages.invalidFile)
         val title = name.substringBeforeLast('.').ifBlank { name }
         val markdown = name.substringAfterLast('.').lowercase() in setOf("md", "markdown")
         val file = FileSnapshot(title, text, markdown, exported = false)
@@ -402,20 +409,20 @@ class ReaderController internal constructor(
     }
 
     fun closeDraft() {
-        if (state.value.busy == null) update { copy(draft = null) }
+        if (state.value.operation == null) update { copy(draft = null) }
     }
 
     private fun write(
-        label: String,
+        label: LocalizedText,
         saving: Boolean = false,
         action: suspend LibrarySession.(WritePhaseListener) -> Unit,
     ) = withWatch(label, saving = saving) {
         action { phase ->
             update {
                 when (phase) {
-                    WritePhase.CLEANUP -> copy(busy = "Освобождаем место на часах", progress = null)
-                    WritePhase.TRANSFER -> copy(busy = label, progress = 0)
-                    WritePhase.COMMIT -> copy(busy = label, canCancel = false)
+                    WritePhase.CLEANUP -> copy(operation = Messages.freeingSpace, progress = null)
+                    WritePhase.TRANSFER -> copy(operation = label, progress = 0)
+                    WritePhase.COMMIT -> copy(operation = label, canCancel = false)
                 }
             }
         }
@@ -425,7 +432,7 @@ class ReaderController internal constructor(
         val initial = state.value.draft ?: return
         val original = initial.original.takeUnless { copy }
         if (original != null && initial.deviceId != connection?.id) {
-            update { this.copy(conflict = true, error = "Это другие часы. Сохраните документ как копию.") }
+            update { this.copy(conflict = true, failure = Messages.saveOnOtherWatch) }
             return
         }
         // A lost COMMIT reply may account for the last occupied slot. Let the
@@ -433,17 +440,17 @@ class ReaderController internal constructor(
         if (original == null && state.value.connected && !state.value.hasPendingUpload &&
             state.value.documents.size >= state.value.capacity
         ) {
-            return reportError("Библиотека заполнена. Освободите место для нового документа.")
+            return reportError(Messages.libraryFull)
         }
         // The editor contains the effective text with checkbox edits already applied.
         // Replacing the base here would change block identities and drop bookmarks.
         if (original != null && initial.text == initial.baseline) {
-            write("Меняем формат") { phase ->
+            write(Messages.changingFormat) { phase ->
                 acknowledge(initial, changeFormat(original, markdown, phase))
             }
             return
         }
-        write("Сохраняем на часах", saving = true) { phase ->
+        write(Messages.saving, saving = true) { phase ->
             val saved = save(original, original?.title ?: title.trim(), markdown, initial.text, phase, ::progress)
             acknowledge(initial, saved)
         }
@@ -463,15 +470,15 @@ class ReaderController internal constructor(
         copy(draft = next, documents = updated)
     }
 
-    fun discardUpload() = write("Отменяем передачу") { phase ->
+    fun discardUpload() = write(Messages.cancellingTransfer) { phase ->
         discardUpload(phase)
     }
 
-    fun rename(document: Document, title: String) = write("Меняем название") { phase ->
+    fun rename(document: Document, title: String) = write(Messages.renaming) { phase ->
         updateMetadata(document, rename(document, title.trim(), phase))
     }
 
-    fun setFormat(document: Document, markdown: Boolean) = write("Меняем формат") { phase ->
+    fun setFormat(document: Document, markdown: Boolean) = write(Messages.changingFormat) { phase ->
         updateMetadata(document, changeFormat(document, markdown, phase))
     }
 
@@ -485,10 +492,10 @@ class ReaderController internal constructor(
         copy(documents = next, draft = draft.copy(original = latest, title = latest.title, markdown = format))
     }
 
-    fun delete(document: Document) = write("Удаляем документ") { phase ->
+    fun delete(document: Document) = write(Messages.deleting) { phase ->
         val active = state.value.draft
-        check(active?.dirty != true || active.deviceId != connection?.id || active.original?.id != document.id) {
-            "Сохраните изменения или закройте текущий черновик."
+        if (active?.dirty == true && active.deviceId == connection?.id && active.original?.id == document.id) {
+            throw ReaderFailure(Messages.finishDraft)
         }
         delete(document, phase)
         update {

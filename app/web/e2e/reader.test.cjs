@@ -11,7 +11,7 @@ const dist = resolve(__dirname, "../build/dist/js/productionExecutable");
 const shots = resolve(__dirname, "../../build/screenshots");
 const types = {".html":"text/html; charset=utf-8", ".css":"text/css", ".js":"text/javascript", ".wasm":"application/wasm"};
 
-async function launch(t, online) {
+async function launch(t, online, locale = "ru-RU") {
   const server = createServer((req, res) => {
     const path = req.url === "/" ? "index.html" : req.url.slice(1);
     const type = types[extname(path)];
@@ -23,7 +23,7 @@ async function launch(t, online) {
   t.after(() => server.close());
   const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL || undefined});
   t.after(() => browser.close());
-  const p = await browser.newPage({viewport:online ? {width:1280, height:800} : {width:360,height:720}});
+  const p = await browser.newPage({locale, viewport:online ? {width:1280, height:800} : {width:360,height:720}});
   const errors = [];
   p.on("pageerror", e => { errors.push(e.message); console.error(e.stack); });
   t.after(() => assert.deepEqual(errors, []));
@@ -61,6 +61,78 @@ async function cancelDuring({peer, click, p}, action, operations) {
   assert.ok(!commands.some(op => [1,15].includes(op))); // HELLO, CLOSE
   return commands;
 }
+
+test("English covers the watch connection, library, editor and session errors", async t => {
+  const {p, click, peer, snap} = await launch(t, true, "en-US");
+  await p.getByRole("heading", {name:"Documents on your watch"}).waitFor();
+  assert.equal(await p.getAttribute("html", "lang"), "en");
+  await p.getByRole("img", {name:/open book/}).waitFor();
+  await click("help");
+  await p.getByText(/Open Reader on your watch/).last().waitFor();
+  assert.doesNotMatch(await p.innerText("#dialog"), /[а-яё]/i);
+  await click("close");
+  await snap("start-en");
+  await p.getByRole("button", {name:"Connect", exact:true}).click();
+  await p.getByRole("heading", {name:"Library"}).waitFor();
+  await p.getByRole("searchbox", {name:"Search by title"}).waitFor();
+  await click("new");
+  await click("save");
+  assert.equal(await p.locator("#title").evaluate(input => input.validationMessage), "Enter a document title.");
+  const title = 'Заметки <img src=x> "Plan"';
+  const text = "Я".repeat(768);
+  await p.fill("#title", title);
+  await p.getByRole("textbox", {name:"Document text"}).fill(text);
+  await p.getByText("768 chars").waitFor();
+  await click("save");
+  await p.getByText("Saved on watch").waitFor();
+  await snap("editor-en");
+  await click("back");
+  assert.equal(await p.innerText("#rows b"), title);
+  assert.match(await p.innerText("#rows small"), /1\.5 KiB/);
+  await click("menu");
+  await click("delete");
+  assert.ok((await p.innerText("#dialog")).includes(title));
+  assert.equal(await p.locator("#dialog img, #rows img").count(), 0);
+  await p.getByRole("button", {name:"Cancel"}).click();
+  await click("open");
+  assert.equal(await p.inputValue("#text"), text);
+  peer.closeBeforeNextCommand = true;
+  await click("refresh");
+  await p.getByText("The session ended on the watch.").waitFor();
+  assert.equal(await p.inputValue("#text"), text);
+});
+
+test("An unsupported language falls back to English, including offline errors", async t => {
+  const {p, click} = await launch(t, false, "fr-FR");
+  await p.getByRole("heading", {name:"Bluetooth unavailable"}).waitFor();
+  assert.equal(await p.getAttribute("html", "lang"), "en");
+  await p.setInputFiles("#file", {name:"binary.txt", mimeType:"text/plain", buffer:Buffer.from([0xff])});
+  await p.locator("#dialog[open]").getByText(/UTF-8/).waitFor();
+  assert.doesNotMatch(await p.innerText("#dialog"), /[а-яё]/i);
+  await click("close");
+  await click("new");
+  await p.fill("#text", "A");
+  await p.getByText("1 char", {exact:true}).waitFor();
+  await click("back");
+  await p.getByRole("heading", {name:"Close without saving?"}).waitFor();
+});
+
+test("Russian variants and English have matching UI keys and localized startup errors", async t => {
+  const {p} = await launch(t, false, "ru-KZ");
+  await p.getByRole("heading", {name:"Bluetooth недоступен"}).waitFor();
+  assert.equal(await p.getAttribute("html", "lang"), "ru");
+  const signature = () => p.evaluate(() =>
+    Object.keys(readerText).sort().map(key => [key, typeof readerText[key]])
+  );
+  const russian = await signature();
+  await p.route("**/*.wasm", route => route.abort());
+  await p.reload();
+  await p.getByText(/Не удалось загрузить Reader/).waitFor();
+  await p.addInitScript(() => Object.defineProperty(navigator, "language", {value:"en-GB"}));
+  await p.reload();
+  await p.getByText(/Couldn’t load Reader/).waitFor();
+  assert.deepEqual(await signature(), russian);
+});
 
 test("Cancel an in-flight read, reopen without reconnecting, then disconnect on the watch", {timeout: 20000}, async t => {
   const client = await launch(t, true);

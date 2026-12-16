@@ -47,26 +47,6 @@ internal val colors: ColorScheme
 
 internal fun format(markdown: Boolean) = if (markdown) "Markdown" else "TXT"
 
-internal fun sizeLabel(bytes: Int): String {
-    if (bytes < 1024) return "$bytes Б"
-    val megabytes = bytes >= 1024 * 1024
-    val unit = if (megabytes) 1024 * 1024 else 1024
-    val scale = if (megabytes) 100 else 10
-    val rounded = (bytes.toLong() * scale + unit / 2) / unit
-    val decimals = (rounded % scale).toString().padStart(if (megabytes) 2 else 1, '0').trimEnd('0')
-    return buildString {
-        append(rounded / scale)
-        if (decimals.isNotEmpty()) append(",$decimals")
-        append(if (megabytes) " МБ" else " КБ")
-    }
-}
-
-internal fun fileName(title: String, markdown: Boolean): String {
-    val safe = title.map { if (it in "/\\:*?\"<>|" || it.isISOControl()) '_' else it }
-        .joinToString("").trim(' ', '.').ifBlank { "Документ" }
-    return safe + if (markdown) ".md" else ".txt"
-}
-
 @Composable
 internal fun MainAction(
     title: String,
@@ -94,6 +74,7 @@ internal fun ReaderDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val largeText = LocalDensity.current.fontScale > 1.3f
+    val strings = LocalStrings.current
     Dialog(onDismissRequest = dismiss) {
         Surface(shape = RoundedCornerShape(28.dp), color = colors.surface) {
             Column(
@@ -109,7 +90,7 @@ internal fun ReaderDialog(
                     onTextLayout = { if (!expanded) expandable = it.hasVisualOverflow },
                 )
                 if (expandable) TextButton(onClick = { expanded = !expanded }) {
-                    Text(if (expanded) "Свернуть" else "Развернуть")
+                    Text(if (expanded) strings.collapse else strings.expand)
                 }
                 content()
             }
@@ -123,7 +104,7 @@ internal fun ColumnScope.Confirm(
     dismiss: () -> Unit,
     enabled: Boolean = true,
     destructive: Boolean = false,
-    dismissLabel: String = "Отмена",
+    dismissLabel: String = LocalStrings.current.cancel,
     action: () -> Unit,
 ) {
     FlowRow(
@@ -185,12 +166,13 @@ internal fun NameDialog(
     taken: List<String> = emptyList(),
     submit: (String, Boolean) -> Unit,
 ) {
+    val strings = LocalStrings.current
     var name by retain { mutableStateOf(initialName) }
     var markdown by retain { mutableStateOf(formatChoice == true) }
     val error = when {
-        name.isBlank() -> "Введите название"
-        name.any { it.isISOControl() } -> "Уберите управляющие символы"
-        name.encodeToByteArray().size > 1024 -> "Для названия доступно 1024 байта UTF-8"
+        name.isBlank() -> strings.missingTitle
+        name.any { it.isISOControl() } -> strings.invalidTitle
+        name.encodeToByteArray().size > 1024 -> strings.longTitle
         else -> null
     }
     val duplicate = name.trim() in taken
@@ -198,14 +180,14 @@ internal fun NameDialog(
         OutlinedTextField(
             value = name, onValueChange = { name = it }, singleLine = true,
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-            label = { Text("Название") }, isError = error != null,
+            label = { Text(strings.title) }, isError = error != null,
         )
         if (error != null) Text(error, color = colors.error, fontSize = 14.sp)
         if (formatChoice != null) FormatPicker(markdown) { markdown = it }
         if (duplicate) {
-            Text("Такое название уже есть. Сохраним отдельным документом.", color = colors.onSurfaceVariant)
+            Text(strings.duplicateTitle, color = colors.onSurfaceVariant)
         }
-        Confirm(if (duplicate) "Сохранить отдельно" else "Сохранить", dismiss, enabled = error == null) {
+        Confirm(if (duplicate) strings.saveSeparately else strings.save, dismiss, enabled = error == null) {
             submit(name, markdown)
         }
     }

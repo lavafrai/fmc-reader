@@ -12,6 +12,8 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 import androidx.activity.viewModels
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import ru.lavafrai.reader.Language
+import ru.lavafrai.reader.ReaderLocale
 import ru.lavafrai.reader.ui.ReaderApp
 
 class MainActivity : ComponentActivity() {
@@ -25,6 +27,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ReaderLocale.language = Language.fromTag(resources.configuration.locales[0].toLanguageTag())
         enableEdgeToEdge()
         setContent {
             ReaderApp(model.controller, openFile = ::openFile, saveFile = model::prepareExport)
@@ -45,16 +48,16 @@ class MainActivity : ComponentActivity() {
                         launcher.launch(export.name)
                     } catch (_: ActivityNotFoundException) {
                         model.writeFile(null)
-                        model.controller.reportError("Системное окно сохранения файла недоступно.")
+                        model.controller.reportError(localized(R.string.save_picker_unavailable))
                     }
                 }
             }
             model.watches?.let { choice ->
                 DisposableEffect(choice) {
                     val dialog = AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Выберите часы")
+                        .setTitle(R.string.select_watch)
                         .setItems(choice.labels.toTypedArray()) { _, index -> choice.result.complete(index) }
-                        .setNegativeButton("Отмена") { _, _ -> choice.result.cancel() }
+                        .setNegativeButton(R.string.cancel) { _, _ -> choice.result.cancel() }
                         .setOnCancelListener { choice.result.cancel() }
                         .show()
                     onDispose { dialog.dismiss() }
@@ -67,7 +70,7 @@ class MainActivity : ComponentActivity() {
         try {
             open.launch(arrayOf("text/plain", "text/markdown", "text/x-markdown", "application/octet-stream"))
         } catch (_: ActivityNotFoundException) {
-            model.controller.reportError("Системное окно выбора файла недоступно.")
+            model.controller.reportError(localized(R.string.open_picker_unavailable))
         }
     }
 

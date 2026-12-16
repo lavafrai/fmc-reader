@@ -41,6 +41,7 @@ internal fun SourceEditor(
     singleBar: Boolean,
     closeSearch: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     val editor = remember { FocusRequester() }
     var layout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
     val match = if (find) {
@@ -77,12 +78,12 @@ internal fun SourceEditor(
     BasicTextField(
         state = field, scrollState = scroll, outputTransformation = transform, readOnly = find,
         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = inset)
-            .focusRequester(editor).semantics { contentDescription = "Текст документа" },
+            .focusRequester(editor).semantics { contentDescription = strings.documentText },
         cursorBrush = SolidColor(colors.primary),
         textStyle = style, onTextLayout = { layout = it },
         decorator = { inner ->
             Box(Modifier.fillMaxSize()) {
-                if (field.text.isEmpty()) Text("Начните писать…", style = style, color = colors.onSurfaceVariant)
+                if (field.text.isEmpty()) Text(strings.startWriting, style = style, color = colors.onSurfaceVariant)
                 inner()
             }
         },
@@ -108,6 +109,7 @@ internal data class SearchRequest(val query: String, val start: Int = 0, val for
 
 @Composable
 private fun FindBar(text: String, modifier: Modifier, close: () -> Unit): TextRange? {
+    val strings = LocalStrings.current
     val focus = remember { FocusRequester() }
     var request by retain { mutableStateOf(SearchRequest("")) }
     val current = request
@@ -129,28 +131,28 @@ private fun FindBar(text: String, modifier: Modifier, close: () -> Unit): TextRa
     ) {
         BasicTextField(
             value = query, onValueChange = { request = SearchRequest(it) }, singleLine = true,
-            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Найти в тексте" },
+            modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = strings.find },
             cursorBrush = SolidColor(colors.primary),
             textStyle = TextStyle(fontSize = 16.sp, color = colors.onSurface),
         ) { inner ->
             Box {
                 if (query.isEmpty()) Text(
-                    "Найти в тексте", color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    strings.find, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 inner()
             }
         }
         if (query.isNotEmpty() && match < 0) {
             if (result == null) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            else Text("Нет", color = colors.onSurfaceVariant)
+            else Text(strings.noMatch, color = colors.onSurfaceVariant)
         }
-        Tool(Glyph.Up, "Предыдущее совпадение", match >= 0) {
+        Tool(Glyph.Up, strings.previousMatch, match >= 0) {
             request = SearchRequest(query, match - 1, forward = false)
         }
-        Tool(Glyph.Down, "Следующее совпадение", match >= 0) {
+        Tool(Glyph.Down, strings.nextMatch, match >= 0) {
             request = SearchRequest(query, match + query.length)
         }
-        Tool(Glyph.Close, "Закрыть поиск", action = close)
+        Tool(Glyph.Close, strings.closeSearch, action = close)
     }
     return if (match < 0) null else TextRange(match, match + query.length)
 }
@@ -168,20 +170,21 @@ internal fun EditTools(field: TextFieldState, markdown: Boolean, modifier: Modif
             selection = TextRange(start + prefix.length, end + prefix.length)
         }
     }
+    val strings = LocalStrings.current
     val history = field.undoState
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
-        Tool(Glyph.Undo, "Отменить правку", history.canUndo, history::undo)
-        Tool(Glyph.Redo, "Повторить правку", history.canRedo, history::redo)
+        Tool(Glyph.Undo, strings.undo, history.canUndo, history::undo)
+        Tool(Glyph.Redo, strings.redo, history.canRedo, history::redo)
         if (markdown) {
-            MarkTool("H", "Заголовок") { mark("# ") }
-            MarkTool("B", "Жирный") { mark("**", "**") }
-            MarkTool("I", "Курсив") { mark("*", "*") }
-            Tool(Glyph.Task, "Задача") { mark("- [ ] ") }
-            Tool(Glyph.List, "Список") { mark("- ") }
-            MarkTool("А", "Маркер") { mark("==", "==") }
-            MarkTool("”", "Цитата") { mark("> ") }
-            MarkTool("‹›", "Код") { mark("`", "`") }
-            MarkTool("↗", "Ссылка") { mark("[", "](https://)") }
+            MarkTool("H", strings.heading) { mark("# ") }
+            MarkTool("B", strings.bold) { mark("**", "**") }
+            MarkTool("I", strings.italic) { mark("*", "*") }
+            Tool(Glyph.Task, strings.task) { mark("- [ ] ") }
+            Tool(Glyph.List, strings.list) { mark("- ") }
+            MarkTool("A", strings.highlight) { mark("==", "==") }
+            MarkTool("”", strings.quote) { mark("> ") }
+            MarkTool("‹›", strings.code) { mark("`", "`") }
+            MarkTool("↗", strings.link) { mark("[", "](https://)") }
         }
     }
 }

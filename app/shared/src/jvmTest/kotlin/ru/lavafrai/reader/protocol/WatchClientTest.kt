@@ -139,7 +139,7 @@ class WatchClientTest {
             watch.commands.clear()
             watch.endSession()
             val error = assertFailsWith<LinkLost> { client.ping() }
-            assertEquals("Сеанс завершён на часах.", error.message)
+            assertEquals("The session ended on the watch.", error.message)
             assertEquals(listOf(Op.INFO.code), watch.commands)
         }
     }
@@ -340,7 +340,7 @@ class WatchClientTest {
                     else -> reader.setFormat(book, true)
                 }
                 ready.await()
-                if (waitFor == Op.GC) assertEquals("Освобождаем место на часах", reader.state.value.busy)
+                if (waitFor == Op.GC) assertEquals("Freeing up space on the watch", reader.state.value.busy)
                 assertTrue(reader.state.value.canCancel)
                 reader.cancel()
                 resume.complete(Unit)

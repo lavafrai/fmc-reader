@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import ru.lavafrai.reader.LinkLost
 import ru.lavafrai.reader.NativeBridge
 import ru.lavafrai.reader.ReaderController
+import ru.lavafrai.reader.ReaderFailure
 import ru.lavafrai.reader.Recovery
 import ru.lavafrai.reader.protocol.UploadJournal
 
@@ -74,7 +75,7 @@ internal class ReaderModel(private val app: Application) : AndroidViewModel(app)
         permission = prompt
         try {
             if (!prompt.result.await()) {
-                throw LinkLost("Разрешите доступ к устройствам поблизости в настройках приложения Reader.")
+                throw LinkLost(app.localized(R.string.nearby_permission))
             }
         } finally {
             permission = null
@@ -90,7 +91,7 @@ internal class ReaderModel(private val app: Application) : AndroidViewModel(app)
                     val fields = arrayOf(OpenableColumns.DISPLAY_NAME)
                     val name = resolver.query(uri, fields, null, null, null)?.use {
                         if (it.moveToFirst()) it.getString(0) else null
-                    } ?: "Документ.txt"
+                    } ?: app.getString(R.string.default_file_name)
                     // A provider can omit SIZE or return a stream of unknown length.
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     val data = ByteArrayOutputStream()
@@ -108,9 +109,9 @@ internal class ReaderModel(private val app: Application) : AndroidViewModel(app)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                error("Не удалось прочитать файл. Проверьте доступ и повторите попытку.")
+                throw ReaderFailure(app.localized(R.string.file_read_error))
             }
-            name to requireNotNull(bytes) { "Файл больше 16 МиБ." }
+            name to (bytes ?: throw ReaderFailure(app.localized(R.string.file_too_large)))
         }
     }
 
@@ -122,7 +123,7 @@ internal class ReaderModel(private val app: Application) : AndroidViewModel(app)
         val request = export
         export = null
         if (uri == null) return
-        if (request == null) return controller.reportError("Откройте документ и повторите экспорт.")
+        if (request == null) return controller.reportError(app.localized(R.string.retry_export))
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -134,7 +135,7 @@ internal class ReaderModel(private val app: Application) : AndroidViewModel(app)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                controller.reportError("Не удалось сохранить файл. Проверьте доступ и свободное место.")
+                controller.reportError(app.localized(R.string.file_write_error))
             }
         }
     }

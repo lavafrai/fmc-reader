@@ -33,20 +33,20 @@ internal class DevicePicker {
             throw e
         } catch (e: Throwable) {
             throw LinkLost(when (e.asDynamic().name) {
-                "NotFoundError" -> "Часы не выбраны. Проверьте Bluetooth и повторите поиск."
-                "SecurityError" -> "Браузер запретил доступ к Bluetooth. Проверьте разрешения сайта."
-                else -> "Не удалось открыть список устройств. Проверьте Bluetooth."
+                "NotFoundError" -> BrowserMessages.noSelection
+                "SecurityError" -> BrowserMessages.permissionDenied
+                else -> BrowserMessages.pickerFailed
             })
         }
         val link = BrowserGatt(device)
         try {
             withTimeoutOrNull(20_000) { link.start() }
-                ?: throw LinkLost("Часы не ответили. Подключитесь ещё раз.")
+                ?: throw LinkLost(BrowserMessages.watchTimeout)
             return link
         } catch (e: Throwable) {
             link.close()
             if (e is CancellationException || e is LinkLost) throw e
-            throw LinkLost("Не удалось подключиться. Проверьте, доступны ли часы на этом устройстве.")
+            throw LinkLost(BrowserMessages.connectFailed)
         }
     }
 }
@@ -89,7 +89,7 @@ private class BrowserGatt(private val device: dynamic) : GattLink {
     }
 
     private fun characteristic(uuid: String): dynamic =
-        characteristics[uuid] ?: throw LinkLost("На часах недоступен канал Reader.")
+        characteristics[uuid] ?: throw LinkLost(BrowserMessages.channelUnavailable)
 
     override suspend fun write(uuid: String, bytes: ByteArray) {
         try {
@@ -97,7 +97,7 @@ private class BrowserGatt(private val device: dynamic) : GattLink {
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {
-            throw LinkLost("Часы не приняли данные. Подключитесь заново.")
+            throw LinkLost(BrowserMessages.writeFailed)
         }
     }
 
@@ -106,7 +106,7 @@ private class BrowserGatt(private val device: dynamic) : GattLink {
     override fun close() {
         if (closed) return
         closed = true
-        inbox.close(LinkLost("Связь с часами потеряна."))
+        inbox.close(LinkLost(BrowserMessages.disconnected))
         device.removeEventListener("gattserverdisconnected", disconnected)
         for (item in characteristics.values) item.removeEventListener("characteristicvaluechanged", notified)
         if (device.gatt.connected == true) device.gatt.disconnect()

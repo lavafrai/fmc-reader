@@ -116,7 +116,7 @@ private fun ReaderController.actions(picker: DevicePicker): dynamic {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
-                error("Не удалось прочитать файл. Проверьте доступ и повторите попытку.")
+                throw ReaderFailure(BrowserMessages.readFailed)
             }
             name to js("new Int8Array(buffer)").unsafeCast<ByteArray>()
         }
@@ -135,6 +135,7 @@ private fun ReaderController.actions(picker: DevicePicker): dynamic {
 }
 
 fun main() {
+    ReaderLocale.language = Language.fromTag(browser.document.documentElement.lang as String)
     val scope = MainScope()
     val ui = browser.ReaderUi
     scope.launch {

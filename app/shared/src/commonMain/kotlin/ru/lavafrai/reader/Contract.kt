@@ -1,14 +1,11 @@
 package ru.lavafrai.reader
 
-enum class EditsIssue(val label: String, val guidance: String) {
-    DAMAGED(
-        "Отметки повреждены",
-        "Сохраните и проверьте исходный текст. После этого повреждённые отметки можно удалить через reader-cli.",
-    ),
-    UNAVAILABLE(
-        "Отметки недоступны",
-        "Не удалось прочитать отметки. Обновите библиотеку и попробуйте снова.",
-    ),
+enum class EditsIssue(private val title: LocalizedText, internal val help: LocalizedText) {
+    DAMAGED(Messages.damagedEdits, Messages.damagedEditsHelp),
+    UNAVAILABLE(Messages.unavailableEdits, Messages.unavailableEditsHelp);
+
+    val label: String get() = title.resolve()
+    val guidance: String get() = help.resolve()
 }
 
 data class Document(
@@ -62,4 +59,5 @@ fun interface Codec {
     fun invoke(op: Int, bytes: ByteArray): ByteArray
 }
 
-class Conflict(message: String, val current: Document? = null) : Exception(message)
+class Conflict(override val reason: LocalizedText, val current: Document? = null) :
+    Exception(reason.resolve()), LocalizedFailure

@@ -25,16 +25,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.lavafrai.reader.OPEN_READER_HINT
 import ru.lavafrai.reader.ReaderController
+import ru.lavafrai.reader.ReaderLocale
 import ru.lavafrai.reader.ReaderState
 
-@OptIn(ExperimentalComposeUiApi::class)
-@Suppress("DEPRECATION")
 @Composable
 fun ReaderApp(
     controller: ReaderController,
     openFile: (() -> Unit)? = null,
     saveFile: ((name: String, text: String, onWritten: () -> Unit) -> Unit)? = null,
 ) {
+    val language = ReaderLocale.language
+    val strings = remember(language) { MobileStrings(language) }
+    CompositionLocalProvider(LocalStrings provides strings) {
+        ReaderContent(controller, openFile, saveFile)
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Suppress("DEPRECATION")
+@Composable
+private fun ReaderContent(
+    controller: ReaderController,
+    openFile: (() -> Unit)?,
+    saveFile: ((name: String, text: String, onWritten: () -> Unit) -> Unit)?,
+) {
+    val strings = LocalStrings.current
     val state by controller.state.collectAsState()
     val list = rememberLazyListState()
     var query by retain { mutableStateOf("") }
@@ -99,7 +114,7 @@ fun ReaderApp(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             ReaderWatch(Modifier.width(220.dp))
-                            Text("Выберите документ", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                            Text(strings.chooseDocument, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -108,37 +123,37 @@ fun ReaderApp(
 
         val error = state.error
         when {
-            error != null && state.canDiscardUpload -> ReaderDialog("Передача не завершена", controller::clearError) {
+            error != null && state.canDiscardUpload -> ReaderDialog(strings.uploadPending, controller::clearError) {
                 Text(error)
-                Text("После отмены можно будет снова нажать «Сохранить».")
+                Text(strings.saveAfterCancel)
                 Confirm(
-                    "Отменить прежнюю передачу", controller::clearError,
-                    destructive = true, dismissLabel = if (state.draft == null) "Назад" else "К черновику",
+                    strings.cancelUpload, controller::clearError,
+                    destructive = true, dismissLabel = if (state.draft == null) strings.back else strings.backToDraft,
                 ) { controller.discardUpload() }
             }
             error != null -> ReaderDialog(
-                if (state.conflict) "На часах другая версия" else "Не удалось выполнить действие",
+                if (state.conflict) strings.versionConflict else strings.actionFailed,
                 controller::clearError,
             ) {
                 Text(error)
                 if (state.conflict && state.draft != null) {
-                    Text("Черновик открыт. В меню документа можно сохранить копию.", color = colors.onSurfaceVariant)
+                    Text(strings.keepDraft, color = colors.onSurfaceVariant)
                 }
                 Button(onClick = controller::clearError, modifier = Modifier.align(Alignment.End)) {
-                    Text(if (state.draft == null) "Понятно" else "К черновику")
+                    Text(if (state.draft == null) strings.ok else strings.backToDraft)
                 }
             }
             state.code != null || state.busy != null && (!state.connected || state.draft == null) ->
                 TransferDialog(state, controller::cancel)
-            session && state.connected -> ReaderDialog("Подключение", { session = false }) {
+            session && state.connected -> ReaderDialog(strings.connection, { session = false }) {
                 WatchCard(state.device.orEmpty())
-                Text("Завершите сеанс, чтобы читать на часах. Открытый черновик останется в редакторе.")
+                Text(strings.disconnectHint)
                 Column {
-                    ActionRow("Обновить библиотеку", Glyph.Redo) {
+                    ActionRow(strings.refresh, Glyph.Redo) {
                         session = false
                         controller.refresh()
                     }
-                    ActionRow("Завершить сеанс", Glyph.Bluetooth) {
+                    ActionRow(strings.disconnect, Glyph.Bluetooth) {
                         session = false
                         controller.disconnect()
                     }
@@ -150,6 +165,7 @@ fun ReaderApp(
 
 @Composable
 private fun Welcome(controller: ReaderController, openFile: (() -> Unit)?, pictureWidth: Dp) {
+    val strings = LocalStrings.current
     var help by remember { mutableStateOf(false) }
     val largeText = LocalDensity.current.fontScale > 1.3f
     Column(
@@ -159,7 +175,7 @@ private fun Welcome(controller: ReaderController, openFile: (() -> Unit)?, pictu
         ReaderWatch(Modifier.width(if (largeText) minOf(160.dp, pictureWidth) else pictureWidth))
         Spacer(Modifier.height(24.dp))
         Text(
-            "Документы на часах", Modifier.padding(horizontal = 16.dp), textAlign = TextAlign.Center,
+            strings.welcome, Modifier.padding(horizontal = 16.dp), textAlign = TextAlign.Center,
             fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp,
             fontSize = if (largeText) 24.sp else 32.sp, lineHeight = if (largeText) 28.sp else 36.sp,
         )
@@ -170,27 +186,27 @@ private fun Welcome(controller: ReaderController, openFile: (() -> Unit)?, pictu
             color = colors.onSurfaceVariant, textAlign = TextAlign.Center, fontSize = 16.sp, lineHeight = 24.sp,
         )
         Spacer(Modifier.height(25.dp))
-        MainAction("Подключить", Glyph.Bluetooth) { controller.connect() }
-        TextButton(onClick = { help = true }) { Text("Инструкция", fontSize = 15.sp) }
+        MainAction(strings.connect, Glyph.Bluetooth) { controller.connect() }
+        TextButton(onClick = { help = true }) { Text(strings.instructions, fontSize = 15.sp) }
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.Center) {
             TextButton(onClick = { controller.newDraft() }) {
                 Symbol(Glyph.Plus, 20.dp, colors.onSurfaceVariant)
                 Spacer(Modifier.width(8.dp))
-                Text("Создать", fontSize = 15.sp, color = colors.onSurfaceVariant)
+                Text(strings.create, fontSize = 15.sp, color = colors.onSurfaceVariant)
             }
             if (openFile != null) TextButton(onClick = openFile) {
                 Symbol(Glyph.Upload, 20.dp, colors.onSurfaceVariant)
                 Spacer(Modifier.width(8.dp))
-                Text("Открыть файл", fontSize = 15.sp, color = colors.onSurfaceVariant)
+                Text(strings.openFile, fontSize = 15.sp, color = colors.onSurfaceVariant)
             }
         }
     }
-    if (help) ReaderDialog("Как подключиться", { help = false }) {
+    if (help) ReaderDialog(strings.howToConnect, { help = false }) {
         listOf(
-            "Включите Bluetooth и откройте на часах библиотеку Reader.",
-            "Разрешите Reader доступ к Bluetooth на телефоне. Выберите часы, если их несколько.",
-            "Сверьте шесть цифр на обоих экранах и коснитесь «Разрешить» на часах.",
+            strings.openLibrary,
+            strings.allowBluetooth,
+            strings.approveConnection,
         ).forEachIndexed { index, step ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(32.dp).background(colors.tertiaryContainer, CircleShape), Alignment.Center) {
@@ -199,15 +215,16 @@ private fun Welcome(controller: ReaderController, openFile: (() -> Unit)?, pictu
                 Text(step)
             }
         }
-        Button(onClick = { help = false }, modifier = Modifier.align(Alignment.End)) { Text("Понятно") }
+        Button(onClick = { help = false }, modifier = Modifier.align(Alignment.End)) { Text(strings.ok) }
     }
 }
 
 @Composable
 private fun TransferDialog(state: ReaderState, cancel: () -> Unit) {
+    val strings = LocalStrings.current
     val code = state.code
     ReaderDialog(
-        if (code != null) "Сверьте код на часах" else state.busy.orEmpty(),
+        if (code != null) strings.checkCode else state.busy.orEmpty(),
         { if (state.canCancel) cancel() },
     ) {
         if (code != null) {
@@ -220,7 +237,7 @@ private fun TransferDialog(state: ReaderState, cancel: () -> Unit) {
         state.busyHint?.let { Text(it) }
         TransferProgress(state.progress)
         if (state.canCancel) TextButton(onClick = cancel, modifier = Modifier.align(Alignment.End)) {
-            Text("Отмена")
+            Text(strings.cancel)
         }
     }
 }
@@ -232,7 +249,7 @@ internal fun TransferProgress(percent: Int?) {
     } else {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.weight(1f))
-            Text("$percent %", fontSize = 14.sp)
+            Text(LocalStrings.current.progress(percent), fontSize = 14.sp)
         }
     }
 }

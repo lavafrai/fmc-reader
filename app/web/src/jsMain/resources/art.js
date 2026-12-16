@@ -1,4 +1,4 @@
-// Самодостаточные SVG для экранов библиотеки и подключения.
+// Standalone illustrations for the connection screen.
 (() => {
   const ink = '#232527';
   const paper = '#fafaf6';
@@ -58,12 +58,12 @@
   }
 
   const scenes = {
-    connect: ['Часы с открытой книгой на экране', watch(reader)],
-    offline: ['Bluetooth недоступен', watch(offline)],
+    connect: watch(reader),
+    offline: watch(offline),
   };
 
-  window.art = function (kind) {
-    const [label, content] = scenes[kind] || scenes.connect;
+  window.art = function (kind, label) {
+    const content = scenes[kind] || scenes.connect;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 250" role="img"
       aria-label="${label}" stroke-linecap="round" stroke-linejoin="round">
       ${petals}${content}

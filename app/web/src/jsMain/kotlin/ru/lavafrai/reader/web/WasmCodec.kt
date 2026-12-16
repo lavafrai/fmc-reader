@@ -2,6 +2,7 @@ package ru.lavafrai.reader.web
 
 import kotlinx.coroutines.await
 import ru.lavafrai.reader.Codec
+import ru.lavafrai.reader.ReaderFailure
 import kotlin.js.Promise
 
 internal val browser: dynamic = js("globalThis")
@@ -13,7 +14,7 @@ internal class WasmCodec private constructor(private val wasm: dynamic) : Codec 
     companion object {
         suspend fun load(): WasmCodec {
             val response = browser.fetch("fmc_reader_bridge.wasm").unsafeCast<Promise<dynamic>>().await()
-            check(response.ok == true) { "Не удалось загрузить модуль Reader." }
+            if (response.ok != true) throw ReaderFailure(BrowserMessages.loadFailed)
             val bytes = response.arrayBuffer().unsafeCast<Promise<dynamic>>().await()
             val module = browser.WebAssembly.instantiate(bytes).unsafeCast<Promise<dynamic>>().await()
             return WasmCodec(module.instance.exports)
@@ -22,12 +23,12 @@ internal class WasmCodec private constructor(private val wasm: dynamic) : Codec 
 
     override fun invoke(op: Int, bytes: ByteArray): ByteArray {
         val input = wasm.fmc_alloc(bytes.size) as Int
-        check(input != 0) { "Недостаточно памяти." }
+        if (input == 0) throw ReaderFailure(BrowserMessages.outOfMemory)
         try {
             val buffer = wasm.memory.buffer
             js("new Int8Array(buffer, input, bytes.length)").set(bytes)
             val output = wasm.fmc_invoke(op, input, bytes.size) as Int
-            check(output != 0) { "Reader не смог обработать данные." }
+            if (output == 0) throw ReaderFailure(BrowserMessages.codecFailed)
             // The allocator can grow Wasm memory and detach the previous buffer.
             val result = wasm.memory.buffer
             val size = js("new DataView(result).getUint32(output, true)") as Int

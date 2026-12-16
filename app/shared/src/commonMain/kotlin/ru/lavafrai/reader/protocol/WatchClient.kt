@@ -11,7 +11,7 @@ private const val TITLE_MAX = 1024
 internal const val BLOCK_MAX = 64 * 1024
 
 internal fun Document.snapshot(): ByteArray {
-    editsIssue?.let { error(it.guidance) }
+    editsIssue?.let { throw ReaderFailure(it.help) }
     return id.le() + hash + (overlayHash != null).flag() + (overlayHash ?: ByteArray(32))
 }
 
@@ -22,8 +22,8 @@ internal fun Document.matches(other: Document): Boolean =
 
 internal fun String.titleBytes(): ByteArray {
     val bytes = encodeToByteArray(throwOnInvalidSequence = true)
-    require(isNotBlank() && bytes.size <= TITLE_MAX && none { it.isISOControl() }) {
-        "Введите название до 1024 байт UTF-8 без управляющих символов."
+    if (isBlank() || bytes.size > TITLE_MAX || any { it.isISOControl() }) {
+        throw InvalidInput(Messages.invalidTitle)
     }
     return bytes
 }
@@ -113,7 +113,7 @@ class WatchClient(
 
     internal suspend fun checkCurrent(expected: Document) {
         val current = metadata(wire.call(Op.META, expected.id.le()))
-        if (!expected.matches(current)) throw Conflict("На часах другая версия документа.", current)
+        if (!expected.matches(current)) throw Conflict(Messages.versionChanged, current)
     }
 
     override suspend fun read(document: Document, progress: (Int) -> Unit): String =
@@ -129,7 +129,7 @@ class WatchClient(
         progress: (Int) -> Unit,
     ): String = lock.withLock {
         progress(0)
-        require(document.size in 0..ReaderController.MAX_FILE_BYTES) { "Документ больше 16 МиБ." }
+        if (document.size !in 0..ReaderController.MAX_FILE_BYTES) throw InvalidInput(Messages.documentTooLarge)
         checkCurrent(document)
         val edits = if (snapshot == null) null else document.overlayHash?.let { hash ->
             val bytes = wire.call(Op.READ_OVERLAY, snapshot)

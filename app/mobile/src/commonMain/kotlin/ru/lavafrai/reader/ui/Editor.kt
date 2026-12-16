@@ -44,6 +44,7 @@ internal fun Editor(
     onExit: (() -> Unit)?,
     stay: () -> Unit,
 ) {
+    val strings = LocalStrings.current
     // Keep the cursor and undo history across rotation without putting document contents in a Bundle.
     val field = retain { TextFieldState(draft.text, TextRange.Zero) }
     val text = field.text.toString()
@@ -63,7 +64,7 @@ internal fun Editor(
     val needsSave = dirty || original == null
     val full = state.documents.size >= state.capacity && !state.hasPendingUpload
     val busy = state.busy
-    val title = draft.title.ifBlank { "Новый документ" }
+    val title = draft.title.ifBlank { strings.newDocument }
     val largeText = LocalDensity.current.fontScale > 1.3f
     val short = availableHeight < (if (largeText) 440.dp else 320.dp)
     val singleBar = availableHeight < (if (largeText) 230.dp else 168.dp)
@@ -78,7 +79,7 @@ internal fun Editor(
     fun export() {
         dismiss()
         val snapshot = field.text.toString()
-        saveFile?.invoke(fileName(title, draft.markdown), snapshot, controller.onFileWritten(snapshot))
+        saveFile?.invoke(strings.fileName(title, draft.markdown), snapshot, controller.onFileWritten(snapshot))
     }
     fun save(name: String, markdown: Boolean, copy: Boolean) {
         action = null
@@ -145,7 +146,7 @@ internal fun Editor(
                     Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = if (short) 0.dp else 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Tool(Glyph.Back, if (find) "Закрыть поиск" else "Закрыть документ", enabled = busy == null) {
+                    Tool(Glyph.Back, if (find) strings.closeSearch else strings.closeDocument, enabled = busy == null) {
                         if (find) find = false else back()
                     }
                     if (singleBar && !preview) {
@@ -154,21 +155,24 @@ internal fun Editor(
                         val details = when {
                             short -> null
                             editsIssue != null -> editsIssue.label
-                            state.stale -> "На часах другая версия"
-                            needsDiscard -> "Есть изменения"
-                            draft.exported -> "Файл сохранён"
-                            saved -> "Сохранено на часах"
-                            original == null -> "Не на часах"
-                            else -> "${format(draft.markdown)} · ${sizeLabel(original.size)}"
+                            state.stale -> strings.versionConflict
+                            needsDiscard -> strings.unsaved
+                            draft.exported -> strings.fileSaved
+                            saved -> strings.savedOnWatch
+                            original == null -> strings.localOnly
+                            else -> "${format(draft.markdown)} · ${strings.sizeLabel(original.size)}"
                         }
                         EditorTitle(title, details)
                     }
                     if (state.connected && needsSave && busy == null) {
-                        val saveLabel = if (editsIssue == null) "Сохранить" else "Сохранить копию"
+                        val saveLabel = if (editsIssue == null) strings.save else strings.copy
                         Button(
                             onClick = { requestSave() },
                             modifier = Modifier.heightIn(min = 48.dp)
-                                .semantics { contentDescription = "$saveLabel на часах" },
+                                .semantics {
+                                    contentDescription =
+                                        if (editsIssue == null) strings.saveToWatch else strings.saveCopyToWatch
+                                },
                             colors = ButtonDefaults.buttonColors(colors.primaryContainer, colors.onPrimaryContainer),
                             contentPadding = PaddingValues(horizontal = 12.dp),
                         ) {
@@ -176,23 +180,23 @@ internal fun Editor(
                         }
                     }
                     if (short) {
-                        Tool(if (preview) Glyph.Edit else Glyph.Eye, if (preview) "Редактор" else "Просмотр") {
+                        Tool(if (preview) Glyph.Edit else Glyph.Eye, if (preview) strings.editor else strings.preview) {
                             preview = !preview
                             find = false
                         }
                     }
-                    Tool(Glyph.Search, "Поиск в тексте") {
+                    Tool(Glyph.Search, strings.search) {
                         preview = false
                         find = !find
                     }
-                    Tool(Glyph.More, "Меню документа") { action = EditorAction.Menu }
+                    Tool(Glyph.More, strings.documentMenu) { action = EditorAction.Menu }
                 }
             }
         }
         if (!short) {
             Row(Modifier.fillMaxWidth()) {
-                ModeTab("Просмотр", Glyph.Eye, preview) { preview = true; find = false }
-                ModeTab("Редактор", Glyph.Edit, !preview) { preview = false; find = false }
+                ModeTab(strings.preview, Glyph.Eye, preview) { preview = true; find = false }
+                ModeTab(strings.editor, Glyph.Edit, !preview) { preview = false; find = false }
             }
             HorizontalDivider()
         }
@@ -213,36 +217,36 @@ internal fun Editor(
 
     when (action) {
         EditorAction.Menu -> ReaderDialog(title, ::dismiss) {
-            val size = remember(text) {
-                sizeLabel(if (!dirty && original != null) original.size else text.encodeToByteArray().size)
+            val size = remember(text, strings) {
+                strings.sizeLabel(if (!dirty && original != null) original.size else text.encodeToByteArray().size)
             }
             Text("${format(draft.markdown)} · $size", color = colors.onSurfaceVariant)
             Column {
                 HorizontalDivider()
-                ActionRow("Формат", Glyph.Format) { action = EditorAction.Format }
+                ActionRow(strings.format, Glyph.Format) { action = EditorAction.Format }
                 if (saveFile != null) ActionRow(
-                    if (dirty) "Экспортировать черновик" else "Сохранить в файл", Glyph.Download, action = ::export,
+                    if (dirty) strings.exportDraft else strings.saveFile, Glyph.Download, action = ::export,
                 )
                 if (state.connected && busy == null) {
                     if (editsIssue != null) Text(editsIssue.guidance)
-                    else if (state.stale && state.documents.any(state::isOpen)) ActionRow("Открыть с часов", Glyph.Redo) {
+                    else if (state.stale && state.documents.any(state::isOpen)) ActionRow(strings.reload, Glyph.Redo) {
                         if (dirty) action = EditorAction.Reload
                         else {
                             dismiss()
                             controller.reloadDraft()
                         }
                     }
-                    if (original != null) ActionRow("Сохранить копию", Glyph.Copy) { requestSave(true) }
-                    ActionRow("Подключение", Glyph.Bluetooth) { dismiss(); onSession() }
+                    if (original != null) ActionRow(strings.copy, Glyph.Copy) { requestSave(true) }
+                    ActionRow(strings.connection, Glyph.Bluetooth) { dismiss(); onSession() }
                 } else if (busy == null) {
-                    ActionRow("Подключить часы", Glyph.Bluetooth) { dismiss(); controller.connect() }
+                    ActionRow(strings.connectWatch, Glyph.Bluetooth) { dismiss(); controller.connect() }
                 }
             }
         }
-        EditorAction.Format -> ReaderDialog("Формат документа", ::dismiss) {
-            var md by remember { mutableStateOf(draft.markdown) }
+        EditorAction.Format -> ReaderDialog(strings.documentFormat, ::dismiss) {
+            var md by retain { mutableStateOf(draft.markdown) }
             FormatPicker(md) { md = it }
-            Confirm("Применить", ::dismiss, enabled = md != draft.markdown) {
+            Confirm(strings.apply, ::dismiss, enabled = md != draft.markdown) {
                 controller.edit(field.text.toString(), markdown = md)
                 dismiss()
             }
@@ -251,44 +255,44 @@ internal fun Editor(
             val copy = action == EditorAction.Copy
             val suggested = draft.title.ifBlank {
                 text.take(55).trimEnd { it.isHighSurrogate() }.lineSequence().first().trimStart('#', ' ')
-                    .filterNot { it.isISOControl() }.ifBlank { "Новый документ" }
+                    .filterNot { it.isISOControl() }.ifBlank { strings.newDocument }
             }
             NameDialog(
-                "Сохранить на часах", if (copy) "$suggested · копия" else suggested,
+                strings.saveToWatch, if (copy) strings.copyTitle(suggested) else suggested,
                 ::dismiss, draft.markdown, state.documents.map { it.title },
             ) { name, markdown -> save(name, markdown, copy) }
         }
         EditorAction.Full -> FullLibrary(::dismiss)
-        EditorAction.Reload -> ReaderDialog("Открыть с часов?", ::dismiss) {
-            Text("Версия с часов заменит текущий черновик. Несохранённые изменения пропадут.")
-            Confirm("Открыть с часов", ::dismiss, destructive = true) {
+        EditorAction.Reload -> ReaderDialog(strings.confirmReload, ::dismiss) {
+            Text(strings.reloadWarning)
+            Confirm(strings.reload, ::dismiss, destructive = true) {
                 dismiss()
                 controller.reloadDraft()
             }
         }
-        EditorAction.Overwrite -> ReaderDialog("Сохранить на часах?", ::dismiss) {
-            Text("Если текст рядом с закладкой изменился, часы могут потерять её или место чтения.")
-            if (!full) ActionRow("Создать копию", Glyph.Copy) { requestSave(true) }
-            Confirm("Сохранить", ::dismiss) {
+        EditorAction.Overwrite -> ReaderDialog(strings.confirmOverwrite, ::dismiss) {
+            Text(strings.overwriteWarning)
+            if (!full) ActionRow(strings.makeCopy, Glyph.Copy) { requestSave(true) }
+            Confirm(strings.save, ::dismiss) {
                 warned = true
                 save(draft.title, draft.markdown, false)
             }
         }
         null -> if (onExit != null && needsDiscard && saving == null && busy == null && state.error == null) {
-            ReaderDialog("Сохранить изменения?", stay) {
-                Text("При выходе без сохранения вы потеряете правки.")
+            ReaderDialog(strings.saveChanges, stay) {
+                Text(strings.discardWarning)
                 Column {
                     Button(onClick = { requestSave() }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (state.connected) "Сохранить" else "Подключить часы")
+                        Text(if (state.connected) strings.save else strings.connectWatch)
                     }
                     if (saveFile != null) TextButton(onClick = ::export, modifier = Modifier.fillMaxWidth()) {
-                        Text("Экспортировать черновик")
+                        Text(strings.exportDraft)
                     }
                     TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
-                        Text("Не сохранять", color = colors.error)
+                        Text(strings.dontSave, color = colors.error)
                     }
                     TextButton(onClick = stay, modifier = Modifier.fillMaxWidth()) {
-                        Text("Продолжить редактирование")
+                        Text(strings.keepEditing)
                     }
                 }
             }
@@ -298,12 +302,13 @@ internal fun Editor(
 
 @Composable
 private fun ConnectBanner(connect: () -> Unit) {
+    val strings = LocalStrings.current
     Row(
         Modifier.fillMaxWidth().background(colors.tertiaryContainer).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Часы не подключены", Modifier.weight(1f), fontSize = 13.sp, lineHeight = 17.sp)
-        TextButton(onClick = connect) { Text("Подключить") }
+        Text(strings.disconnected, Modifier.weight(1f), fontSize = 13.sp, lineHeight = 17.sp)
+        TextButton(onClick = connect) { Text(strings.connect) }
     }
 }
 
@@ -317,7 +322,7 @@ private fun TransferBanner(label: String, progress: Int?, cancellable: Boolean, 
             Text(label, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             TransferProgress(progress)
         }
-        if (cancellable) TextButton(onClick = cancel) { Text("Отмена") }
+        if (cancellable) TextButton(onClick = cancel) { Text(LocalStrings.current.cancel) }
     }
 }
 
