@@ -3,17 +3,18 @@
 # Package the adapter only. Test it against the exact upstream checkout a store build will use.
 set -euo pipefail
 stage=$(mktemp -d)
-cp -R store/apps store/scripts "$stage/"
+cp -R store/apps "$stage/"
 rev=$(git rev-parse HEAD)
-echo "$rev" > "$stage/apps/reader/reader.rev"
+[[ "$rev" =~ ^[0-9a-f]{40}$ ]]
+sed -i "s/branch = \"main\"/rev = \"$rev\"/" "$stage/apps/reader/Cargo.toml"
+grep -Fq "rev = \"$rev\"" "$stage/apps/reader/Cargo.toml"
 cp LICENSE "$stage/apps/reader/LICENSE.txt"
 cp NOTICE.txt THIRD-PARTY-NOTICES.txt "$stage/apps/reader/"
 sed -i -e "s|/tree/main|/tree/$rev|g" -e "s|/blob/main/|/blob/$rev/|g" "$stage/apps/reader/store.md"
 sed -i "s/^version = .*/version = \"$READER_BUILD_VERSION\"/" "$stage/apps/reader/store.toml"
-tar -czf "out/fmc-reader-$READER_BUILD_VERSION-store.tar.gz" -C "$stage" apps scripts
+tar -czf "out/fmc-reader-$READER_BUILD_VERSION-store.tar.gz" -C "$stage" apps
 
 # Model the store's workspace. The loader linker script enforces the 128 KiB limit.
-(cd "$stage" && bash scripts/fetch-reader)
 cat > "$stage/apps/Cargo.toml" <<'TOML'
 [workspace]
 resolver = "3"
@@ -32,14 +33,20 @@ opt-level = "z"
 opt-level = "z"
 TOML
 
-# Match the native path rustc embeds in panic messages, including under Git Bash.
-reader_path=$(cd "$stage/.sdk/fmc-reader" && pwd -P)
-if command -v cygpath >/dev/null; then
-    reader_path=$(cygpath -w "$reader_path")
-fi
+# Resolve the same Git dependency as the store. Shorten paths in panic messages
+# using Cargo's actual checkout, including on Windows.
+manifest="$stage/apps/Cargo.toml"
+flags=$(cargo metadata --manifest-path "$manifest" --format-version 1 | python -c '
+import json, sys
+from pathlib import Path
 
-# Cargo inherits the watch target and linker flags from the current checkout.
-build=(cargo build --manifest-path "$stage/apps/Cargo.toml" --release -p reader
-       --config "target.thumbv7em-none-eabi.rustflags=['--remap-path-prefix=$reader_path=reader']")
+reader = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == "fmc-reader")
+if not reader["source"].endswith("#" + sys.argv[1]):
+    sys.exit("Unexpected Reader revision")
+root = Path(reader["manifest_path"]).parent
+print(json.dumps([f"--remap-path-prefix={root}=reader"]))
+' "$rev")
+build=(cargo build --manifest-path "$manifest" --locked --release -p reader
+       --config "target.thumbv7em-none-eabi.rustflags=$flags")
 "${build[@]}"
 "${build[@]}" --features locale-ru
